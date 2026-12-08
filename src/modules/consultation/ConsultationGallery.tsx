@@ -1166,6 +1166,7 @@ export const ConsultationGallery: React.FC<ConsultationGalleryProps> = ({
                 initialPage={fallbackPdfState.initialPage}
                 targetQuote={fallbackPdfState.targetQuote}
                 targetTopic={fallbackPdfState.targetTopic}
+                aiEnabled={Boolean(collection.extractedJsonId)}
                 onClose={() => setFallbackPdfState(null)}
               />
             </React.Suspense>

@@ -348,7 +348,7 @@ export const AcademicSearchSandboxMain: React.FC = () => {
                   : 'text-slate-600 hover:text-primary'
               }`}
             >
-              {effectiveSavedCount > 0 ? `Saved (${effectiveSavedCount})` : 'Saved'}
+              Saved
             </button>
           </div>
         </div>

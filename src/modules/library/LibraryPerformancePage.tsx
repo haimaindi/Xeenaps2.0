@@ -1351,6 +1351,7 @@ export const LibraryPerformancePage: React.FC<LibraryPerformancePageProps> = ({
               initialPage={pdfViewerTarget?.initialPage}
               targetQuote={pdfViewerTarget?.targetQuote}
               targetTopic={pdfViewerTarget?.targetTopic}
+              aiEnabled={Boolean(item.extractedJsonId)}
               onClose={() => {
                 setShowPdfViewer(false);
                 setPdfViewerTarget(null);

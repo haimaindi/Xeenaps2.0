@@ -22,10 +22,15 @@ import {
 } from '../../../logic/services/ProfileService';
 import { fetchNotifications, NotificationData } from '../../../logic/services/NotificationService';
 import { logoutSession } from '../../../logic/services/AccessService';
-import { fetchRegisteredStorageNodes } from '../../../logic/services/s3StorageService';
+import {
+  fetchRegisteredStorageNodes,
+  getLiveAggregateStorageSummary,
+} from '../../../logic/services/s3StorageService';
 import {
   AggregateStorageSummary,
+  StorageQuotaUpdatedDetail,
   computeAggregateStorageSummary,
+  setCachedAggregateStorageSummary,
 } from '../../../logic/services/storageQuotaService';
 import { XEENAPS_SWAL_CONFIG } from '../../../logic/utils/swalUtils';
 import { confirmLogout } from '../../../logic/utils/confirmUtils';
@@ -48,7 +53,9 @@ const Header: React.FC<HeaderProps> = () => {
   const [isInitialLoading, setIsInitialLoading] = useState(!profileCache.isLoaded);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationData>({ todos: [], learningDue: [] });
-  const [storageSummary, setStorageSummary] = useState<AggregateStorageSummary | null>(null);
+  const [storageSummary, setStorageSummary] = useState<AggregateStorageSummary | null>(
+    () => getLiveAggregateStorageSummary()
+  );
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const profileMenuPanelRef = useRef<HTMLDivElement>(null);
 
@@ -102,7 +109,15 @@ const Header: React.FC<HeaderProps> = () => {
   const loadStorageSummary = useCallback(async () => {
     try {
       const nodes = await fetchRegisteredStorageNodes();
-      setStorageSummary(computeAggregateStorageSummary(nodes));
+      const hasKnownUsage = nodes.some((n) => typeof n.usedBytes === 'number');
+      const liveCached = getLiveAggregateStorageSummary();
+      if (!hasKnownUsage && liveCached && liveCached.nodeCount > 0) {
+        setStorageSummary(liveCached);
+        return;
+      }
+      const nextSummary = computeAggregateStorageSummary(nodes);
+      setCachedAggregateStorageSummary(nextSummary);
+      setStorageSummary(nextSummary);
     } catch {
       // Ignore silent header storage indicator errors
     }
@@ -145,8 +160,31 @@ const Header: React.FC<HeaderProps> = () => {
       void loadNotifications();
     };
 
-    const handleQuotaSignal = () => {
+    const handleQuotaSignal = (event: Event) => {
+      const detail = (event as CustomEvent<StorageQuotaUpdatedDetail>).detail;
+      if (detail?.summary) {
+        setStorageSummary(detail.summary);
+        return;
+      }
+      if (detail?.thresholdsOnly) {
+        const live = getLiveAggregateStorageSummary();
+        if (live) {
+          setStorageSummary(live);
+          return;
+        }
+      }
       void loadStorageSummary();
+    };
+
+    const handleRuntimeReady = () => {
+      void loadStorageSummary();
+    };
+
+    const handleAuthUpdated = () => {
+      const live = getLiveAggregateStorageSummary();
+      if (live) {
+        setStorageSummary(live);
+      }
     };
 
     const handleClickOutside = (event: MouseEvent) => {
@@ -183,8 +221,9 @@ const Header: React.FC<HeaderProps> = () => {
     window.addEventListener('xeenaps-instant-photo', handleInstantPhoto);
     window.addEventListener('xeenaps-notif-refresh', handleRefreshSignal);
     window.addEventListener('xeenaps-storage-quota-updated', handleQuotaSignal);
-    window.addEventListener('xeenaps:supabase-ready', handleQuotaSignal);
-    window.addEventListener('xeenaps:public-env-ready', handleQuotaSignal);
+    window.addEventListener('xeenaps-auth-updated', handleAuthUpdated);
+    window.addEventListener('xeenaps:supabase-ready', handleRuntimeReady);
+    window.addEventListener('xeenaps:public-env-ready', handleRuntimeReady);
     window.addEventListener('xeenaps-tour-ui-control', handleTourControl);
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
@@ -194,8 +233,9 @@ const Header: React.FC<HeaderProps> = () => {
       window.removeEventListener('xeenaps-instant-photo', handleInstantPhoto);
       window.removeEventListener('xeenaps-notif-refresh', handleRefreshSignal);
       window.removeEventListener('xeenaps-storage-quota-updated', handleQuotaSignal);
-      window.removeEventListener('xeenaps:supabase-ready', handleQuotaSignal);
-      window.removeEventListener('xeenaps:public-env-ready', handleQuotaSignal);
+      window.removeEventListener('xeenaps-auth-updated', handleAuthUpdated);
+      window.removeEventListener('xeenaps:supabase-ready', handleRuntimeReady);
+      window.removeEventListener('xeenaps:public-env-ready', handleRuntimeReady);
       window.removeEventListener('xeenaps-tour-ui-control', handleTourControl);
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);

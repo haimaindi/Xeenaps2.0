@@ -6015,6 +6015,7 @@ const LibraryDetailView: React.FC<LibraryDetailViewProps> = ({ item, onClose, is
               initialPage={pdfViewerTarget?.initialPage}
               targetQuote={pdfViewerTarget?.targetQuote}
               targetTopic={pdfViewerTarget?.targetTopic}
+              aiEnabled={hasContent}
               onClose={() => {
                 if (isTourDemoActive) return;
                 setShowPdfViewer(false);

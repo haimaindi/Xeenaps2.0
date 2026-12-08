@@ -9,7 +9,11 @@ import { getAuthHeaders } from './AccessService';
 import { encryptS3SecretKey, decryptS3SecretKey } from './storageCryptoService';
 import {
   STORAGE_LOCK_BYTES,
+  AggregateStorageSummary,
   buildQuotaInfoFromLedger,
+  computeAggregateStorageSummary,
+  getCachedAggregateStorageSummary,
+  setCachedAggregateStorageSummary,
   fetchStorageNodeLedger,
   updateStorageNodeQuotaLimit,
   dispatchStorageQuotaUpdated,
@@ -111,6 +115,8 @@ const QUOTA_LOCAL_STORAGE_KEY = 'xeenaps_s3_quota_cache_v1';
 const QUOTA_CACHE_TTL_MS = 600000; // 10 minutes persistent cache to protect Tigris Class A ListObjectsV2 quota
 
 let memoryNodesCache: RegisteredStorageNode[] = [];
+let storageMutationVersion = 0;
+let inFlightDefaultNodesFetch: Promise<RegisteredStorageNode[]> | null = null;
 let activeNodeIdState: string = getStoredActiveNodeId();
 let cachedQuotaInfo: Record<string, { data: StorageQuotaInfo; timestamp: number }> = (() => {
   try {
@@ -135,6 +141,95 @@ const persistQuotaCache = (): void => {
   } catch {
     // ignore quota storage errors
   }
+};
+
+const areAggregateSummariesEqual = (
+  a: AggregateStorageSummary | null,
+  b: AggregateStorageSummary | null
+): boolean => {
+  if (!a || !b) return false;
+  return (
+    a.totalUsedBytes === b.totalUsedBytes &&
+    a.totalLimitBytes === b.totalLimitBytes &&
+    a.usedPercentage === b.usedPercentage &&
+    a.remainingPercentage === b.remainingPercentage &&
+    a.nodeCount === b.nodeCount &&
+    a.statusLevel === b.statusLevel
+  );
+};
+
+const syncAndBroadcastAggregateSummary = (
+  nodes: RegisteredStorageNode[] = memoryNodesCache,
+  notify: boolean = true
+): AggregateStorageSummary | null => {
+  if (!Array.isArray(nodes) || nodes.length === 0) {
+    return getCachedAggregateStorageSummary();
+  }
+  const summary = computeAggregateStorageSummary(nodes);
+  setCachedAggregateStorageSummary(summary);
+  if (notify) {
+    dispatchStorageQuotaUpdated({ summary });
+  }
+  return summary;
+};
+
+export const getLiveAggregateStorageSummary = (): AggregateStorageSummary | null => {
+  if (memoryNodesCache.length > 0) {
+    const summary = computeAggregateStorageSummary(memoryNodesCache);
+    setCachedAggregateStorageSummary(summary);
+    return summary;
+  }
+  return getCachedAggregateStorageSummary();
+};
+
+const ensureNodeEntryInMemoryCache = (
+  nodeId: string,
+  config: S3NodeConfig,
+  updatedQuota: StorageQuotaInfo
+): void => {
+  const idx = memoryNodesCache.findIndex((n) => n.nodeId === nodeId);
+  if (idx >= 0) {
+    memoryNodesCache = memoryNodesCache.map((n) =>
+      n.nodeId === nodeId
+        ? {
+            ...n,
+            quotaLimitBytes: updatedQuota.limitBytes,
+            usedBytes: updatedQuota.usedBytes,
+            objectCount: updatedQuota.fileCount,
+            isLocked: updatedQuota.isFull,
+          }
+        : n
+    );
+    return;
+  }
+
+  const newEntry: RegisteredStorageNode = {
+    nodeId,
+    label:
+      nodeId === 'node-01'
+        ? 'Tigris Node 1 (Primary .ENV)'
+        : updatedQuota.label || config.bucket || nodeId,
+    provider:
+      config.endpoint.includes('tigris') ||
+      config.accessKeyId.startsWith('tid_') ||
+      isServerManagedS3Config(config)
+        ? 'TIGRIS_S3'
+        : 'B2_S3',
+    endpoint: config.endpoint,
+    bucket: config.bucket,
+    region: config.region || 'auto',
+    accessKeyId: config.accessKeyId,
+    secretAccessKey: config.secretAccessKey,
+    isServerManaged: config.isServerManaged,
+    quotaLimitBytes: updatedQuota.limitBytes,
+    usedBytes: updatedQuota.usedBytes,
+    objectCount: updatedQuota.fileCount,
+    isLocked: updatedQuota.isFull,
+    isActive: activeNodeIdState === nodeId,
+  };
+
+  memoryNodesCache =
+    nodeId === 'node-01' ? [newEntry, ...memoryNodesCache] : [...memoryNodesCache, newEntry];
 };
 
 export const formatStorageBytes = (bytes: number): string => {
@@ -446,6 +541,7 @@ export const setActiveStorageNodeId = (nodeId: string): void => {
 };
 
 export const setActiveStorageNode = async (nodeId: string): Promise<boolean> => {
+  storageMutationVersion++;
   activeNodeIdState = nodeId;
   memoryNodesCache = memoryNodesCache.map((node) => ({
     ...node,
@@ -754,11 +850,14 @@ const seedQuotaCacheFromNode = (node: RegisteredStorageNode, forceRefreshCache: 
 };
 
 /**
- * Fetches registered storage nodes from Supabase and decrypts secret keys in memory
+ * Fetches registered storage nodes from Supabase and decrypts secret keys in memory.
+ * Concurrent default calls coalesce onto one in-flight request, and stale reads never
+ * overwrite newer local mutations in memoryNodesCache.
  */
-export const fetchRegisteredStorageNodes = async (
+const executeFetchRegisteredStorageNodes = async (
   masterPassword?: string
 ): Promise<RegisteredStorageNode[]> => {
+  const readVersion = storageMutationVersion;
   await ensurePublicRuntimeEnv().catch(() => {});
   const client = (await ensureSupabaseClient()) || getSupabase();
   const primary = getPrimaryS3Config();
@@ -768,6 +867,11 @@ export const fetchRegisteredStorageNodes = async (
   // Always include Node #1 from .env / server-managed runtime
   let primaryNodeEntry: RegisteredStorageNode | null = null;
   if (primary) {
+    const primaryEndpoint = primary.endpoint.trim().replace(/\/$/, '');
+    const primaryCacheKey = `${primaryEndpoint}_${primary.bucket}`;
+    const cachedPrimary = cachedQuotaInfo[primaryCacheKey]?.data;
+    const memPrimary = memoryNodesCache.find((n) => n.nodeId === 'node-01');
+
     primaryNodeEntry = {
       nodeId: 'node-01',
       label: 'Tigris Node 1 (Primary .ENV)',
@@ -778,7 +882,12 @@ export const fetchRegisteredStorageNodes = async (
       accessKeyId: primary.accessKeyId,
       secretAccessKey: primary.secretAccessKey,
       isServerManaged: Boolean(primary.isServerManaged),
-      quotaLimitBytes: STORAGE_LOCK_BYTES, // 4.5 GB Desimal SI
+      quotaLimitBytes:
+        memPrimary?.quotaLimitBytes || cachedPrimary?.limitBytes || STORAGE_LOCK_BYTES,
+      usedBytes: memPrimary?.usedBytes ?? cachedPrimary?.usedBytes,
+      objectCount: memPrimary?.objectCount ?? cachedPrimary?.fileCount,
+      isLocked: memPrimary?.isLocked ?? cachedPrimary?.isFull,
+      lastCalibratedAt: memPrimary?.lastCalibratedAt ?? null,
       isActive: activeNodeIdState === 'node-01',
       notes: 'Storage node utama yang terkonfigurasi di environment.',
     };
@@ -786,7 +895,13 @@ export const fetchRegisteredStorageNodes = async (
   }
 
   if (!client) {
+    if (memoryNodesCache.length > 0) {
+      return memoryNodesCache;
+    }
     memoryNodesCache = result;
+    if (result.some((n) => typeof n.usedBytes === 'number')) {
+      syncAndBroadcastAggregateSummary(result, false);
+    }
     return result;
   }
 
@@ -798,8 +913,15 @@ export const fetchRegisteredStorageNodes = async (
 
     if (error) {
       console.warn('[Storage Multi-Node] Could not read storage_nodes table:', error.message);
+      if (memoryNodesCache.length > 0) {
+        return memoryNodesCache;
+      }
       memoryNodesCache = result;
       return result;
+    }
+
+    if (readVersion !== storageMutationVersion && memoryNodesCache.length > 0) {
+      return memoryNodesCache;
     }
 
     if (data && data.length > 0) {
@@ -896,13 +1018,43 @@ export const fetchRegisteredStorageNodes = async (
       }
     }
 
+    if (readVersion !== storageMutationVersion && memoryNodesCache.length > 0) {
+      return memoryNodesCache;
+    }
+
+    const prevSummary = getCachedAggregateStorageSummary();
     memoryNodesCache = result;
+    const nextSummary = computeAggregateStorageSummary(result);
+    const hasAuthoritativeRows = Boolean(data && data.length > 0);
+    if (hasAuthoritativeRows || !prevSummary || result.some((n) => typeof n.usedBytes === 'number')) {
+      setCachedAggregateStorageSummary(nextSummary);
+      if (prevSummary && !areAggregateSummariesEqual(prevSummary, nextSummary)) {
+        dispatchStorageQuotaUpdated({ summary: nextSummary });
+      }
+    }
     return result;
   } catch (err) {
     console.error('[Storage Multi-Node] Error fetching storage nodes:', err);
+    if (memoryNodesCache.length > 0) {
+      return memoryNodesCache;
+    }
     memoryNodesCache = result;
     return result;
   }
+};
+
+export const fetchRegisteredStorageNodes = async (
+  masterPassword?: string
+): Promise<RegisteredStorageNode[]> => {
+  if (masterPassword) {
+    return await executeFetchRegisteredStorageNodes(masterPassword);
+  }
+  if (!inFlightDefaultNodesFetch) {
+    inFlightDefaultNodesFetch = executeFetchRegisteredStorageNodes().finally(() => {
+      inFlightDefaultNodesFetch = null;
+    });
+  }
+  return await inFlightDefaultNodesFetch;
 };
 
 /**
@@ -961,8 +1113,9 @@ export const saveStorageNodeToSupabase = async (
       return { success: false, error: error.message };
     }
 
+    storageMutationVersion++;
     await fetchRegisteredStorageNodes(masterPassword);
-    dispatchStorageQuotaUpdated();
+    syncAndBroadcastAggregateSummary(memoryNodesCache, true);
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || String(err) };
@@ -977,7 +1130,8 @@ export const updateNodeQuotaLimitInService = async (
   limitBytes: number
 ): Promise<{ success: boolean; quotaInfo?: StorageQuotaInfo; error?: string }> => {
   const cleanLimit = Math.max(1_000_000, Math.trunc(Number(limitBytes) || STORAGE_LOCK_BYTES));
-  const row = await updateStorageNodeQuotaLimit(nodeId, cleanLimit);
+  storageMutationVersion++;
+  const row = await updateStorageNodeQuotaLimit(nodeId, cleanLimit, false);
   if (!row) {
     return { success: false, error: 'Failed to update storage limit in database.' };
   }
@@ -1036,7 +1190,8 @@ export const updateNodeQuotaLimitInService = async (
       : n
   );
 
-  dispatchStorageQuotaUpdated();
+  storageMutationVersion++;
+  syncAndBroadcastAggregateSummary(memoryNodesCache, true);
   return { success: true, quotaInfo: updatedQuota };
 };
 
@@ -1053,11 +1208,12 @@ export const deleteStorageNodeFromSupabase = async (
   try {
     const { error } = await client.from('storage_nodes').delete().eq('node_id', nodeId);
     if (!error) {
+      storageMutationVersion++;
       if (activeNodeIdState === nodeId) {
         await setActiveStorageNode('node-01');
       }
       await fetchRegisteredStorageNodes(masterPassword);
-      dispatchStorageQuotaUpdated();
+      syncAndBroadcastAggregateSummary(memoryNodesCache, true);
       return true;
     }
     return false;
@@ -1270,9 +1426,10 @@ const executeCalibrateAllStorageNodes = async (
     }
   }
 
+  storageMutationVersion++;
   memoryNodesCache = updatedNodes;
   persistQuotaCache();
-  dispatchStorageQuotaUpdated();
+  syncAndBroadcastAggregateSummary(memoryNodesCache, true);
 
   if (nodes.length > 0 && calibratedCount > 0 && failedNodes.length === 0) {
     markDailyStorageCalibrationCompleted();
@@ -1437,19 +1594,9 @@ export const getTigrisStorageQuota = async (
     };
     persistQuotaCache();
 
-    memoryNodesCache = memoryNodesCache.map((n) =>
-      n.nodeId === nodeId
-        ? {
-            ...n,
-            quotaLimitBytes: effectiveLimitBytes,
-            usedBytes: totalBytes,
-            objectCount: fileCount,
-            isLocked: quotaResult.isFull,
-            lastCalibratedAt: dbLedger?.lastCalibratedAt || new Date(now).toISOString(),
-          }
-        : n
-    );
-    dispatchStorageQuotaUpdated();
+    storageMutationVersion++;
+    ensureNodeEntryInMemoryCache(nodeId, config, quotaResult);
+    syncAndBroadcastAggregateSummary(memoryNodesCache, true);
 
     return quotaResult;
   } catch (error: any) {
@@ -1611,7 +1758,7 @@ export const uploadFileToS3Node = async (
         // Auto-promote failover node to Aktif when previous active node hit its configured lock/limit
         if (idx > 0 && firstNodeLockedOrExhausted && candidate.nodeId !== activeNodeIdState) {
           await setActiveStorageNode(candidate.nodeId).catch(() => false);
-          dispatchStorageQuotaUpdated();
+          syncAndBroadcastAggregateSummary(memoryNodesCache, true);
         }
         break;
       }
@@ -1777,17 +1924,9 @@ export const uploadFileToS3Node = async (
       };
       persistQuotaCache();
 
-      memoryNodesCache = memoryNodesCache.map((n) =>
-        n.nodeId === nodeId
-          ? {
-              ...n,
-              usedBytes: updatedQuota.usedBytes,
-              objectCount: updatedQuota.fileCount,
-              isLocked: updatedQuota.isFull,
-            }
-          : n
-      );
-      dispatchStorageQuotaUpdated();
+      storageMutationVersion++;
+      ensureNodeEntryInMemoryCache(nodeId, config, updatedQuota);
+      syncAndBroadcastAggregateSummary(memoryNodesCache, true);
     };
 
     // Update DB ledger (+file.size, +1) and local quota cache immediately
@@ -2573,18 +2712,23 @@ const applyNodeUsageDelta = async (
 
   const cacheKey = `${cleanEndpoint}_${config.bucket}`;
   const prevCached = cachedQuotaInfo[cacheKey]?.data;
-  if (prevCached || dbLedger) {
+  const memoryNode = memoryNodesCache.find((n) => n.nodeId === nodeId);
+  if (prevCached || dbLedger || memoryNode) {
     const nextUsed = dbLedger
       ? dbLedger.usedBytes
-      : Math.max(0, (prevCached?.usedBytes || 0) + deltaBytes);
+      : Math.max(0, (prevCached?.usedBytes ?? memoryNode?.usedBytes ?? 0) + deltaBytes);
     const nextCount = dbLedger
       ? dbLedger.objectCount
-      : Math.max(0, (prevCached?.fileCount || 0) + deltaObjects);
+      : Math.max(0, (prevCached?.fileCount ?? memoryNode?.objectCount ?? 0) + deltaObjects);
     const updatedQuota = buildQuotaInfoFromLedger({
       nodeId,
-      label: prevCached?.label || config.bucket,
+      label: prevCached?.label || memoryNode?.label || config.bucket,
       usedBytes: nextUsed,
-      limitBytes: dbLedger?.quotaLimitBytes || prevCached?.limitBytes || STORAGE_LOCK_BYTES,
+      limitBytes:
+        dbLedger?.quotaLimitBytes ||
+        prevCached?.limitBytes ||
+        memoryNode?.quotaLimitBytes ||
+        STORAGE_LOCK_BYTES,
       fileCount: nextCount,
       isLocked: dbLedger?.isLocked,
     });
@@ -2594,17 +2738,9 @@ const applyNodeUsageDelta = async (
     };
     persistQuotaCache();
 
-    memoryNodesCache = memoryNodesCache.map((n) =>
-      n.nodeId === nodeId
-        ? {
-            ...n,
-            usedBytes: updatedQuota.usedBytes,
-            objectCount: updatedQuota.fileCount,
-            isLocked: updatedQuota.isFull,
-          }
-        : n
-    );
-    dispatchStorageQuotaUpdated();
+    storageMutationVersion++;
+    ensureNodeEntryInMemoryCache(nodeId, config, updatedQuota);
+    syncAndBroadcastAggregateSummary(memoryNodesCache, true);
   }
 };
 

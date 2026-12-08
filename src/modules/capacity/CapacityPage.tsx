@@ -12,10 +12,13 @@ import {
 import {
   calibrateAllStorageNodes,
   fetchRegisteredStorageNodes,
+  getLiveAggregateStorageSummary,
 } from '@logic/services/s3StorageService';
 import {
   AggregateStorageSummary,
+  StorageQuotaUpdatedDetail,
   computeAggregateStorageSummary,
+  setCachedAggregateStorageSummary,
 } from '@logic/services/storageQuotaService';
 import {
   fetchLandingConfig,
@@ -29,26 +32,35 @@ import { DnaLoader } from '@ui/components/common/loaders';
 ChartJS.register(ArcElement, Tooltip, Legend);
 
 export const CapacityPage: React.FC = () => {
-  const [summary, setSummary] = useState<AggregateStorageSummary | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [summary, setSummary] = useState<AggregateStorageSummary | null>(
+    () => getLiveAggregateStorageSummary()
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => !getLiveAggregateStorageSummary()
+  );
   const [isCalibrating, setIsCalibrating] = useState<boolean>(false);
-  const [calibrationStatus, setCalibrationStatus] = useState<{
-    current: number;
-    total: number;
-    nodeLabel: string;
-  } | null>(null);
   const [addOnUrl, setAddOnUrl] = useState<string>(
     () => getCachedLandingConfig().addOnStorageUrl
   );
 
-  const loadCapacity = useCallback(async () => {
-    setIsLoading(true);
+  const loadCapacity = useCallback(async (showSpinner = true) => {
+    if (showSpinner) {
+      setIsLoading(true);
+    }
     try {
       const [nodes, landingCfg] = await Promise.all([
         fetchRegisteredStorageNodes(),
         fetchLandingConfig().catch(() => null),
       ]);
-      setSummary(computeAggregateStorageSummary(nodes));
+      const hasKnownUsage = nodes.some((n) => typeof n.usedBytes === 'number');
+      const liveCached = getLiveAggregateStorageSummary();
+      if (hasKnownUsage || !liveCached || liveCached.nodeCount === 0) {
+        const nextSummary = computeAggregateStorageSummary(nodes);
+        setCachedAggregateStorageSummary(nextSummary);
+        setSummary(nextSummary);
+      } else {
+        setSummary(liveCached);
+      }
       if (landingCfg?.addOnStorageUrl) {
         setAddOnUrl(landingCfg.addOnStorageUrl);
       }
@@ -58,17 +70,41 @@ export const CapacityPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void loadCapacity();
-    const handleQuotaUpdate = () => {
-      void loadCapacity();
+    void loadCapacity(!getLiveAggregateStorageSummary());
+    const handleQuotaUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<StorageQuotaUpdatedDetail>).detail;
+      if (detail?.summary) {
+        setSummary(detail.summary);
+        setIsLoading(false);
+        return;
+      }
+      if (detail?.thresholdsOnly) {
+        const live = getLiveAggregateStorageSummary();
+        if (live) {
+          setSummary(live);
+          return;
+        }
+      }
+      void loadCapacity(false);
+    };
+    const handleRuntimeReady = () => {
+      void loadCapacity(false);
+    };
+    const handleAuthUpdated = () => {
+      const live = getLiveAggregateStorageSummary();
+      if (live) {
+        setSummary(live);
+      }
     };
     window.addEventListener('xeenaps-storage-quota-updated', handleQuotaUpdate);
-    window.addEventListener('xeenaps:supabase-ready', handleQuotaUpdate);
-    window.addEventListener('xeenaps:public-env-ready', handleQuotaUpdate);
+    window.addEventListener('xeenaps-auth-updated', handleAuthUpdated);
+    window.addEventListener('xeenaps:supabase-ready', handleRuntimeReady);
+    window.addEventListener('xeenaps:public-env-ready', handleRuntimeReady);
     return () => {
       window.removeEventListener('xeenaps-storage-quota-updated', handleQuotaUpdate);
-      window.removeEventListener('xeenaps:supabase-ready', handleQuotaUpdate);
-      window.removeEventListener('xeenaps:public-env-ready', handleQuotaUpdate);
+      window.removeEventListener('xeenaps-auth-updated', handleAuthUpdated);
+      window.removeEventListener('xeenaps:supabase-ready', handleRuntimeReady);
+      window.removeEventListener('xeenaps:public-env-ready', handleRuntimeReady);
     };
   }, [loadCapacity]);
 
@@ -85,12 +121,11 @@ export const CapacityPage: React.FC = () => {
   const handleCalibrateStorage = async () => {
     if (isCalibrating) return;
     setIsCalibrating(true);
-    setCalibrationStatus(null);
     try {
-      const result = await calibrateAllStorageNodes((current, total, nodeLabel) => {
-        setCalibrationStatus({ current, total, nodeLabel });
-      });
-      setSummary(computeAggregateStorageSummary(result.nodes));
+      const result = await calibrateAllStorageNodes();
+      const nextSummary = computeAggregateStorageSummary(result.nodes);
+      setCachedAggregateStorageSummary(nextSummary);
+      setSummary(nextSummary);
       if (result.totalNodes === 0) {
         showXeenapsToast('warning', 'No storage nodes found to calibrate.');
       } else if (result.failedNodes.length === 0) {
@@ -101,7 +136,7 @@ export const CapacityPage: React.FC = () => {
       } else if (result.calibratedCount > 0) {
         showXeenapsToast(
           'warning',
-          `Calibrated ${result.calibratedCount} of ${result.totalNodes} node(s). Unreachable: ${result.failedNodes.join(', ')}.`
+          `Calibrated ${result.calibratedCount} of ${result.totalNodes} node(s). Some nodes were unreachable.`
         );
       } else {
         showXeenapsToast('error', 'Failed to calibrate storage usage. Please verify node connectivity.');
@@ -110,7 +145,6 @@ export const CapacityPage: React.FC = () => {
       showXeenapsToast('error', 'Failed to calibrate storage usage.');
     } finally {
       setIsCalibrating(false);
-      setCalibrationStatus(null);
     }
   };
 
@@ -177,7 +211,7 @@ export const CapacityPage: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Calibrating Storage Nodes"
+          aria-label="Calibrating"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
         >
           <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 sm:p-8 flex flex-col items-center text-center gap-4">
@@ -186,12 +220,7 @@ export const CapacityPage: React.FC = () => {
               orientation="vertical"
               rungs={10}
               showRungs
-              label="Calibrating Storage Nodes"
-              subLabel={
-                calibrationStatus && calibrationStatus.total > 0
-                  ? `Auditing ${calibrationStatus.nodeLabel} (${calibrationStatus.current} of ${calibrationStatus.total})...`
-                  : 'Scanning all registered storage buckets...'
-              }
+              label="Calibrating..."
             />
           </div>
         </div>

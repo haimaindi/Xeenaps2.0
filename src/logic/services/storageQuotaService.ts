@@ -72,7 +72,10 @@ export const normalizeStorageThresholds = (
   };
 };
 
+const AGGREGATE_SUMMARY_STORAGE_KEY = 'xeenaps_aggregate_storage_summary_v1';
+
 let cachedThresholds: StorageThresholdConfig | null = null;
+let cachedAggregateSummary: AggregateStorageSummary | null = null;
 
 export const getCachedStorageThresholds = (): StorageThresholdConfig => {
   if (cachedThresholds) return cachedThresholds;
@@ -90,25 +93,6 @@ export const getCachedStorageThresholds = (): StorageThresholdConfig => {
   }
   cachedThresholds = { ...DEFAULT_STORAGE_THRESHOLDS };
   return cachedThresholds;
-};
-
-export const setCachedStorageThresholds = (
-  next: Partial<StorageThresholdConfig> | null | undefined,
-  notify = true
-): StorageThresholdConfig => {
-  const normalized = normalizeStorageThresholds(next);
-  cachedThresholds = normalized;
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(THRESHOLD_STORAGE_KEY, JSON.stringify(normalized));
-    } catch {
-      // Ignore storage write error
-    }
-  }
-  if (notify) {
-    dispatchStorageQuotaUpdated();
-  }
-  return normalized;
 };
 
 export const resolveStorageStatusLevel = (
@@ -138,9 +122,136 @@ export interface AggregateStorageSummary {
   isCritical: boolean;
 }
 
-export const dispatchStorageQuotaUpdated = (): void => {
+export interface StorageQuotaUpdatedDetail {
+  summary?: AggregateStorageSummary;
+  thresholdsOnly?: boolean;
+  thresholds?: StorageThresholdConfig;
+}
+
+const applyThresholdsToSummary = (
+  summary: AggregateStorageSummary,
+  thresholds: StorageThresholdConfig = getCachedStorageThresholds()
+): AggregateStorageSummary => {
+  const normalized = normalizeStorageThresholds(thresholds);
+  const statusLevel = resolveStorageStatusLevel(summary.remainingPercentage, normalized);
+  return {
+    ...summary,
+    statusLevel,
+    thresholds: normalized,
+    isWarning: statusLevel === 'yellow',
+    isCritical: statusLevel === 'red',
+  };
+};
+
+export const getCachedAggregateStorageSummary = (): AggregateStorageSummary | null => {
+  const thresholds = getCachedStorageThresholds();
+  if (cachedAggregateSummary) {
+    return applyThresholdsToSummary(cachedAggregateSummary, thresholds);
+  }
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('xeenaps-storage-quota-updated'));
+    try {
+      const raw = window.localStorage.getItem(AGGREGATE_SUMMARY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<AggregateStorageSummary>;
+        if (
+          parsed &&
+          typeof parsed.totalLimitBytes === 'number' &&
+          typeof parsed.usedPercentage === 'number' &&
+          typeof parsed.remainingPercentage === 'number'
+        ) {
+          const restored: AggregateStorageSummary = applyThresholdsToSummary(
+            {
+              totalUsedBytes: Math.max(0, Number(parsed.totalUsedBytes) || 0),
+              totalLimitBytes: Math.max(1_000_000, Number(parsed.totalLimitBytes) || STORAGE_LOCK_BYTES),
+              totalRemainingBytes: Math.max(0, Number(parsed.totalRemainingBytes) || 0),
+              usedPercentage: Math.min(100, Math.max(0, Number(parsed.usedPercentage) || 0)),
+              remainingPercentage: Math.min(100, Math.max(0, Number(parsed.remainingPercentage) || 0)),
+              nodeCount: Math.max(0, Number(parsed.nodeCount) || 0),
+              statusLevel: parsed.statusLevel || 'green',
+              thresholds,
+              isWarning: Boolean(parsed.isWarning),
+              isCritical: Boolean(parsed.isCritical),
+            },
+            thresholds
+          );
+          cachedAggregateSummary = restored;
+          return restored;
+        }
+      }
+    } catch {
+      // Ignore aggregate cache read error
+    }
+  }
+  return null;
+};
+
+export const setCachedAggregateStorageSummary = (
+  summary: AggregateStorageSummary | null
+): void => {
+  cachedAggregateSummary = summary
+    ? applyThresholdsToSummary(summary, summary.thresholds)
+    : null;
+  if (typeof window !== 'undefined') {
+    try {
+      if (cachedAggregateSummary) {
+        window.localStorage.setItem(
+          AGGREGATE_SUMMARY_STORAGE_KEY,
+          JSON.stringify(cachedAggregateSummary)
+        );
+      } else {
+        window.localStorage.removeItem(AGGREGATE_SUMMARY_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage write error
+    }
+  }
+};
+
+export const setCachedStorageThresholds = (
+  next: Partial<StorageThresholdConfig> | null | undefined,
+  notify = true
+): StorageThresholdConfig => {
+  const prev = getCachedStorageThresholds();
+  const normalized = normalizeStorageThresholds(next);
+  const hasChanged =
+    prev.redMaxRemainingPct !== normalized.redMaxRemainingPct ||
+    prev.yellowMaxRemainingPct !== normalized.yellowMaxRemainingPct;
+
+  cachedThresholds = normalized;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(THRESHOLD_STORAGE_KEY, JSON.stringify(normalized));
+    } catch {
+      // Ignore storage write error
+    }
+  }
+
+  let updatedSummary: AggregateStorageSummary | undefined;
+  const currentSummary = getCachedAggregateStorageSummary();
+  if (currentSummary) {
+    updatedSummary = applyThresholdsToSummary(currentSummary, normalized);
+    setCachedAggregateStorageSummary(updatedSummary);
+  }
+
+  if (notify && hasChanged) {
+    dispatchStorageQuotaUpdated({
+      summary: updatedSummary,
+      thresholdsOnly: true,
+      thresholds: normalized,
+    });
+  }
+  return normalized;
+};
+
+export const dispatchStorageQuotaUpdated = (
+  detail?: StorageQuotaUpdatedDetail
+): void => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent<StorageQuotaUpdatedDetail>('xeenaps-storage-quota-updated', {
+        detail,
+      })
+    );
   }
 };
 
@@ -291,7 +402,8 @@ export const fetchStorageNodeLedger = async (
 
 export const updateStorageNodeQuotaLimit = async (
   nodeId: string,
-  limitBytes: number
+  limitBytes: number,
+  notify: boolean = true
 ): Promise<StorageNodeLedgerRow | null> => {
   const client = (await ensureSupabaseClient()) || getSupabase();
   if (!client || !nodeId) return null;
@@ -306,7 +418,7 @@ export const updateStorageNodeQuotaLimit = async (
 
     if (!error && data) {
       const normalized = normalizeRpcLedgerResult(data, nodeId);
-      dispatchStorageQuotaUpdated();
+      if (notify) dispatchStorageQuotaUpdated();
       return normalized;
     }
 
@@ -351,7 +463,7 @@ export const updateStorageNodeQuotaLimit = async (
 
       if (!upsertErr && upsertData) {
         const normalized = normalizeRpcLedgerResult(upsertData, nodeId);
-        dispatchStorageQuotaUpdated();
+        if (notify) dispatchStorageQuotaUpdated();
         return normalized;
       }
       return null;
@@ -373,7 +485,7 @@ export const updateStorageNodeQuotaLimit = async (
 
     if (!updErr && updatedData) {
       const normalized = normalizeRpcLedgerResult(updatedData, nodeId);
-      dispatchStorageQuotaUpdated();
+      if (notify) dispatchStorageQuotaUpdated();
       return normalized;
     }
     return null;

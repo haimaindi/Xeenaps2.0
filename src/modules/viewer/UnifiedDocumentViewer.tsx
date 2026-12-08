@@ -14,6 +14,7 @@ export interface UnifiedDocumentViewerProps {
   initialPage?: number;
   targetQuote?: string;
   targetTopic?: string;
+  aiEnabled?: boolean;
   onClose?: () => void;
   onAnnotationChange?: (annotations: PdfAnnotation[]) => void;
 }
@@ -26,6 +27,7 @@ export const UnifiedDocumentViewer: React.FC<UnifiedDocumentViewerProps> = ({
   initialPage,
   targetQuote,
   targetTopic,
+  aiEnabled = true,
   onClose,
   onAnnotationChange,
 }) => {
@@ -42,6 +44,7 @@ export const UnifiedDocumentViewer: React.FC<UnifiedDocumentViewerProps> = ({
           initialPage={initialPage}
           targetQuote={targetQuote}
           targetTopic={targetTopic}
+          aiEnabled={aiEnabled}
           onClose={onClose}
           onAnnotationChange={onAnnotationChange}
         />
@@ -53,6 +56,7 @@ export const UnifiedDocumentViewer: React.FC<UnifiedDocumentViewerProps> = ({
           initialPage={initialPage}
           targetQuote={targetQuote}
           targetTopic={targetTopic}
+          aiEnabled={aiEnabled}
           onClose={onClose}
           onAnnotationChange={onAnnotationChange}
         />

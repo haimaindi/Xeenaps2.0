@@ -123,6 +123,7 @@ interface InteractivePdfViewerProps {
   initialPage?: number;
   targetQuote?: string;
   targetTopic?: string;
+  aiEnabled?: boolean;
   onClose?: () => void;
   onAnnotationChange?: (annotations: PdfAnnotation[]) => void;
 }
@@ -441,6 +442,7 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
   initialPage,
   targetQuote,
   targetTopic,
+  aiEnabled = true,
   onClose,
   onAnnotationChange
 }) => {
@@ -654,7 +656,7 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
         setSidebarTab('annotations');
         setSidebarOpen(true);
       } else if (stepId === 'library-viewer-copilot') {
-        setSidebarTab('ai');
+        setSidebarTab(aiEnabled ? 'ai' : 'annotations');
         setSidebarOpen(true);
       } else {
         setSidebarOpen(false);
@@ -665,7 +667,14 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
     return () => {
       window.removeEventListener('xeenaps-library-tour-prepare', handleViewerTourPrepare);
     };
-  }, [libraryId]);
+  }, [libraryId, aiEnabled]);
+
+  useEffect(() => {
+    if (!aiEnabled) {
+      setSidebarTab((prev) => (prev === 'ai' ? 'annotations' : prev));
+      setAiModalVisible(false);
+    }
+  }, [aiEnabled]);
 
   useEffect(() => {
     return () => {
@@ -2430,6 +2439,7 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
 
   // Execute Ask AI (Hybrid 3-Tier Context: Static Preamble + Cross-Page ±2,500 Window / BM25 Retrieval)
   const handleExecuteAskAi = async (mode: 'explain' | 'custom') => {
+    if (!aiEnabled) return;
     setAiModalLoading(true);
     setAiModalResponse('');
     setAiModalCopied(false);
@@ -2640,7 +2650,7 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
 
   // Send message in Sidebar AI Copilot Chat (Streaming + Hybrid 3-Tier Context + Sliding Conversation History)
   const handleSendChatMessage = async () => {
-    if (!chatInput.trim() || chatLoading) return;
+    if (!aiEnabled || !chatInput.trim() || chatLoading) return;
 
     const promptText = chatInput.trim();
     const priorHistory = chatMessages
@@ -4007,7 +4017,9 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
 
                   <button
                     type="button"
+                    disabled={!aiEnabled}
                     onClick={() => {
+                      if (!aiEnabled) return;
                       setShowSelectionColorMenu(false);
                       const capturedText = selectionBox.text;
                       const capturedRects = selectionBox.rects;
@@ -4035,8 +4047,16 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
                       setAiModalLoading(false);
                       setAiModalVisible(true);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                    title="Highlight and Ask AI about selected text"
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                      aiEnabled
+                        ? 'bg-blue-600 hover:bg-blue-500 text-white cursor-pointer'
+                        : 'bg-neutral-800 text-neutral-500 opacity-50 cursor-not-allowed'
+                    }`}
+                    title={
+                      aiEnabled
+                        ? 'Highlight and Ask AI about selected text'
+                        : 'Extract document text first to use AI features'
+                    }
                   >
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     <span>Ask AI</span>
@@ -4209,11 +4229,22 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSidebarTab('ai')}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    sidebarTab === 'ai'
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-neutral-300 hover:text-emerald-300'
+                  disabled={!aiEnabled}
+                  onClick={() => {
+                    if (!aiEnabled) return;
+                    setSidebarTab('ai');
+                  }}
+                  title={
+                    aiEnabled
+                      ? 'AI Copilot'
+                      : 'Extract document text first to use AI Copilot'
+                  }
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                    !aiEnabled
+                      ? 'text-neutral-500 opacity-50 cursor-not-allowed'
+                      : sidebarTab === 'ai'
+                      ? 'bg-emerald-600 text-white shadow-sm cursor-pointer'
+                      : 'text-neutral-300 hover:text-emerald-300 cursor-pointer'
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
@@ -4418,7 +4449,7 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
             )}
 
             {/* TAB 2: AI COPILOT */}
-            {sidebarTab === 'ai' && (
+            {aiEnabled && sidebarTab === 'ai' && (
               <div className="flex flex-col flex-1 overflow-hidden">
                 <div className="p-3 border-b border-neutral-700 bg-neutral-800/80 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -4580,7 +4611,9 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
           annotationsCount={annotations.length}
           sidebarOpen={sidebarOpen}
           sidebarTab={sidebarTab}
+          aiEnabled={aiEnabled}
           onOpenPanel={(tab) => {
+            if (tab === 'ai' && !aiEnabled) return;
             if (sidebarOpen && sidebarTab === tab) {
               setSidebarOpen(false);
             } else {
@@ -4823,7 +4856,9 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    disabled={!aiEnabled}
                     onClick={() => {
+                      if (!aiEnabled) return;
                       const hasHighlightPassage = Boolean(
                         overviewModalAnnotation.selectedText && overviewModalAnnotation.selectedText.trim()
                       );
@@ -4848,8 +4883,16 @@ export const InteractivePdfViewer: React.FC<InteractivePdfViewerProps> = ({
                       setAiModalLoading(false);
                       setAiModalVisible(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer"
-                    title="Ask AI"
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+                      aiEnabled
+                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer'
+                        : 'bg-neutral-800 text-neutral-500 opacity-50 cursor-not-allowed'
+                    }`}
+                    title={
+                      aiEnabled
+                        ? 'Ask AI'
+                        : 'Extract document text first to use AI features'
+                    }
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Ask AI</span>

@@ -19,6 +19,7 @@ interface MobileViewerBottomBarProps {
   annotationsCount: number;
   sidebarOpen: boolean;
   sidebarTab: 'annotations' | 'ai';
+  aiEnabled?: boolean;
   onOpenPanel: (tab: 'annotations' | 'ai') => void;
 }
 
@@ -34,6 +35,7 @@ export const MobileViewerBottomBar: React.FC<MobileViewerBottomBarProps> = ({
   annotationsCount,
   sidebarOpen,
   sidebarTab,
+  aiEnabled = true,
   onOpenPanel,
 }) => {
   const [jumpOpen, setJumpOpen] = useState(false);
@@ -152,13 +154,23 @@ export const MobileViewerBottomBar: React.FC<MobileViewerBottomBarProps> = ({
 
           <button
             type="button"
-            onClick={() => onOpenPanel('ai')}
+            disabled={!aiEnabled}
+            onClick={() => {
+              if (!aiEnabled) return;
+              onOpenPanel('ai');
+            }}
             aria-label="AI Copilot"
-            title="AI Copilot"
-            className={`inline-flex items-center justify-center p-2 rounded-xl border transition-colors cursor-pointer ${
-              sidebarOpen && sidebarTab === 'ai'
-                ? 'bg-emerald-600 text-white border-emerald-500'
-                : 'bg-neutral-800 border-neutral-700 text-emerald-400 hover:bg-neutral-700'
+            title={
+              aiEnabled
+                ? 'AI Copilot'
+                : 'Extract document text first to use AI Copilot'
+            }
+            className={`inline-flex items-center justify-center p-2 rounded-xl border transition-colors ${
+              !aiEnabled
+                ? 'bg-neutral-800/60 border-neutral-800 text-neutral-500 opacity-50 cursor-not-allowed'
+                : sidebarOpen && sidebarTab === 'ai'
+                ? 'bg-emerald-600 text-white border-emerald-500 cursor-pointer'
+                : 'bg-neutral-800 border-neutral-700 text-emerald-400 hover:bg-neutral-700 cursor-pointer'
             }`}
           >
             <Sparkles className="w-4 h-4 shrink-0" />
