@@ -1,0 +1,530 @@
+2026-12-03T04:19:14.692Z	Initializing build environment...
+2026-12-03T04:19:31.762Z	Success: Finished initializing build environment
+2026-12-03T04:19:33.073Z	Cloning repository...
+2026-12-03T04:19:36.106Z	No build output detected to cache. Skipping.
+2026-12-03T04:19:36.106Z	No dependencies detected to cache. Skipping.
+2026-12-03T04:19:36.110Z	Detected the following tools from environment: bun@1.4.4, nodejs@24.22.1
+2026-12-03T04:19:36.112Z	Installing project dependencies: bun install
+2026-12-03T04:19:36.425Z	bun install v1.4.4 (38afee6c8)
+2026-12-03T04:19:36.433Z	Resolving dependencies
+2026-12-03T04:19:41.003Z	Resolved, downloaded and extracted [2940]
+2026-12-03T04:19:41.005Z	warn: deprecated mp4-muxer@5.2.2: This library is superseded by Mediabunny. Please migrate to it.
+2026-12-03T04:19:41.856Z	Saved lockfile
+2026-12-03T04:19:41.856Z	
+2026-12-03T04:19:41.856Z	+ @types/katex@0.16.8
+2026-12-03T04:19:41.857Z	+ @types/node@20.19.43 (v26.6.11 available)
+2026-12-03T04:19:41.857Z	+ @types/react@19.3.3
+2026-12-03T04:19:41.858Z	+ @types/react-dom@19.3.0
+2026-12-03T04:19:41.858Z	+ @vitejs/plugin-react@4.7.0 (v6.3.1 available)
+2026-12-03T04:19:41.858Z	+ autoprefixer@10.7.1
+2026-12-03T04:19:41.858Z	+ postcss@8.5.34
+2026-12-03T04:19:41.858Z	+ tailwindcss@3.4.19 (v4.3.5 available)
+2026-12-03T04:19:41.858Z	+ typescript@5.9.3 (v7.0.2 available)
+2026-12-03T04:19:41.858Z	+ vite@5.4.21 (v8.4.1 available)
+2026-12-03T04:19:41.858Z	+ vite-plugin-pwa@0.19.8 (v2.0.0 available)
+2026-12-03T04:19:41.858Z	+ @breezystack/lamejs@1.2.7
+2026-12-03T04:19:41.858Z	+ @google/genai@3.7.0
+2026-12-03T04:19:41.859Z	+ @heroicons/react@2.2.0
+2026-12-03T04:19:41.860Z	+ @supabase/supabase-js@2.120.0
+2026-12-03T04:19:41.860Z	+ @types/dompurify@3.0.5 (v3.2.0 available)
+2026-12-03T04:19:41.860Z	+ @types/express@5.0.6
+2026-12-03T04:19:41.860Z	+ @types/opentype.js@1.3.10
+2026-12-03T04:19:41.860Z	+ @types/pg@8.23.1
+2026-12-03T04:19:41.860Z	+ @types/web-push@3.6.4
+2026-12-03T04:19:41.860Z	+ @types/ws@8.18.2
+2026-12-03T04:19:41.860Z	+ @xyflow/react@12.12.1 (v13.0.3 available)
+2026-12-03T04:19:41.860Z	+ chart.js@4.6.2
+2026-12-03T04:19:41.861Z	+ chartjs-plugin-datalabels@2.2.0
+2026-12-03T04:19:41.861Z	+ citeproc@2.4.63
+2026-12-03T04:19:41.861Z	+ dompurify@3.5.1
+2026-12-03T04:19:41.861Z	+ edge-tts-ts@1.0.0
+2026-12-03T04:19:41.861Z	+ express@5.3.0
+2026-12-03T04:19:41.861Z	+ html-to-image@1.11.13
+2026-12-03T04:19:41.861Z	+ jszip@3.10.2
+2026-12-03T04:19:41.862Z	+ katex@0.18.10 (v0.19.1 available)
+2026-12-03T04:19:41.862Z	+ lucide-react@0.475.0 (v1.86.0 available)
+2026-12-03T04:19:41.862Z	+ mammoth@1.13.0
+2026-12-03T04:19:41.862Z	+ mermaid@12.4.1
+2026-12-03T04:19:41.862Z	+ mp4-muxer@5.2.2
+2026-12-03T04:19:41.862Z	+ opentype.js@2.0.0
+2026-12-03T04:19:41.862Z	+ pdf-lib@1.17.1
+2026-12-03T04:19:41.862Z	+ pdfjs-dist@6.5.438
+2026-12-03T04:19:41.862Z	+ pg@8.23.1
+2026-12-03T04:19:41.862Z	+ pptxgenjs@3.12.0 (v4.0.1 available)
+2026-12-03T04:19:41.863Z	+ react@19.3.1
+2026-12-03T04:19:41.863Z	+ react-chartjs-2@5.3.1 (v6.0.0 available)
+2026-12-03T04:19:41.863Z	+ react-colorful@5.9.0
+2026-12-03T04:19:41.863Z	+ react-dom@19.3.1
+2026-12-03T04:19:41.863Z	+ react-router-dom@7.18.7
+2026-12-03T04:19:41.863Z	+ roughjs@4.6.6
+2026-12-03T04:19:41.863Z	+ sweetalert2@11.26.26
+2026-12-03T04:19:41.863Z	+ tsx@4.23.15
+2026-12-03T04:19:41.863Z	+ web-push@4.0.0
+2026-12-03T04:19:41.863Z	+ ws@8.23.1
+2026-12-03T04:19:41.863Z	+ xlsx@0.18.5
+2026-12-03T04:19:41.863Z	
+2026-12-03T04:19:41.863Z	719 packages installed [5.57s]
+2026-12-03T04:19:41.863Z	
+2026-12-03T04:19:41.863Z	Blocked 1 postinstall. Run `bun pm untrusted` for details.
+2026-12-03T04:19:42.173Z	Executing user deploy command: npx wrangler deploy
+2026-12-03T04:19:43.762Z	npm warn exec The following package was not found and will be installed: wrangler@4.170.0
+2026-12-03T04:19:52.059Z	npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+2026-12-03T04:20:00.923Z	
+2026-12-03T04:20:00.923Z	 ⛅️ wrangler 4.170.0
+2026-12-03T04:20:00.923Z	────────────────────
+2026-12-03T04:20:00.956Z	[custom build] Running: npm run build
+2026-12-03T04:20:01.321Z	[custom build] 
+2026-12-03T04:20:01.321Z	[custom build] > xeenaps-pkm@1.0.0 build
+2026-12-03T04:20:01.321Z	[custom build] > node scripts/generate-sql-bundle.mjs && vite build
+2026-12-03T04:20:01.322Z	[custom build] 
+2026-12-03T04:20:01.322Z	[custom build] [generate-sql-bundle] Bundled 25 SQL files into api/_utils/bundledDatabaseSql.ts
+2026-12-03T04:20:01.322Z	[custom build] 
+2026-12-03T04:20:01.486Z	[custom build] vite v5.4.21 building for production...
+2026-12-03T04:20:01.488Z	[custom build] 
+2026-12-03T04:20:01.542Z	[custom build] transforming...
+2026-12-03T04:20:01.542Z	[custom build] 
+2026-12-03T04:20:17.702Z	[custom build] ✓ 3400 modules transformed.
+2026-12-03T04:20:17.702Z	[custom build] 
+2026-12-03T04:20:18.912Z	[custom build] rendering chunks...
+2026-12-03T04:20:18.912Z	[custom build] 
+2026-12-03T04:20:19.411Z	[custom build] [plugin:vite:reporter] [plugin vite:reporter] 
+2026-12-03T04:20:19.412Z	[custom build] (!) /opt/buildhome/repo/src/modules/cv/cvDemoFixtures.ts is dynamically imported by /opt/buildhome/repo/src/modules/cv/CVMain.tsx but also statically imported by /opt/buildhome/repo/src/modules/cv/CVBuilderPage.tsx, /opt/buildhome/repo/src/modules/cv/useCvTourDemo.ts, dynamic import will not move module into another chunk.
+2026-12-03T04:20:19.412Z	[custom build] 
+2026-12-03T04:20:19.414Z	[custom build] 
+2026-12-03T04:20:21.328Z	[custom build] dist/registerSW.js                                        0.13 kB
+2026-12-03T04:20:21.329Z	[custom build] dist/manifest.webmanifest                                 0.63 kB
+2026-12-03T04:20:21.329Z	[custom build] dist/index.html                                           1.60 kB
+2026-12-03T04:20:21.329Z	[custom build] dist/assets/KaTeX_Size3-Regular-CTq5MqoE.woff             4.42 kB
+2026-12-03T04:20:21.329Z	[custom build] dist/assets/KaTeX_Size4-Regular-Dl5lxZxV.woff2            4.93 kB
+2026-12-03T04:20:21.330Z	[custom build] dist/assets/KaTeX_Size2-Regular-Dy4dx90m.woff2            5.21 kB
+2026-12-03T04:20:21.330Z	[custom build] dist/assets/cursor-editorTextHighlight-kG3uUOwL.svg       5.40 kB
+2026-12-03T04:20:21.332Z	[custom build] dist/assets/KaTeX_Size1-Regular-mCD8mA8B.woff2            5.47 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Size4-Regular-BF-4gkZK.woff             5.98 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Size2-Regular-oD1tc_U0.woff             6.19 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Size1-Regular-C195tn64.woff             6.50 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Caligraphic-Regular-Di6jR-x-.woff2      6.91 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Caligraphic-Bold-Dq_IR9rO.woff2         6.91 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Size3-Regular-DgpXs0kz.ttf              7.59 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Caligraphic-Regular-CTRA-rTL.woff       7.66 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Caligraphic-Bold-BEiXGLvX.woff          7.72 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Script-Regular-D3wIWfF6.woff2           9.64 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_SansSerif-Regular-DDBCnlJ7.woff2       10.34 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Size4-Regular-DWFBv043.ttf             10.36 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Script-Regular-D5yQViql.woff           10.59 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Fraktur-Regular-CTYiF6lA.woff2         11.32 kB
+2026-12-03T04:20:21.333Z	[custom build] 
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Fraktur-Bold-CL6g_b3V.woff2            11.35 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Size2-Regular-B7gKUWhC.ttf             11.51 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_SansSerif-Italic-C3H0VqGB.woff2        12.03 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_SansSerif-Bold-D1sUS0GD.woff2          12.22 kB
+2026-12-03T04:20:21.333Z	[custom build] dist/assets/KaTeX_Size1-Regular-Dbsnue_I.ttf             12.23 kB
+2026-12-03T04:20:21.334Z	[custom build] dist/assets/KaTeX_SansSerif-Regular-CS6fqUqJ.woff        12.32 kB
+2026-12-03T04:20:21.334Z	[custom build] dist/assets/KaTeX_Caligraphic-Regular-wX97UBjC.ttf       12.34 kB
+2026-12-03T04:20:21.334Z	[custom build] dist/assets/KaTeX_Caligraphic-Bold-ATXxdsX0.ttf          12.37 kB
+2026-12-03T04:20:21.334Z	[custom build] dist/assets/KaTeX_Fraktur-Regular-Dxdc4cR9.woff          13.21 kB
+2026-12-03T04:20:21.335Z	[custom build] dist/assets/KaTeX_Fraktur-Bold-BsDP51OF.woff             13.30 kB
+2026-12-03T04:20:21.335Z	[custom build] dist/assets/KaTeX_Typewriter-Regular-CO6r4hn1.woff2      13.57 kB
+2026-12-03T04:20:21.335Z	[custom build] dist/assets/KaTeX_SansSerif-Italic-DN2j7dab.woff         14.11 kB
+2026-12-03T04:20:21.335Z	[custom build] dist/assets/KaTeX_SansSerif-Bold-DbIhKOiC.woff           14.41 kB
+2026-12-03T04:20:21.336Z	[custom build] dist/assets/KaTeX_Typewriter-Regular-C0xS9mPB.woff       16.03 kB
+2026-12-03T04:20:21.336Z	[custom build] dist/assets/KaTeX_Math-BoldItalic-CZnvNsCZ.woff2         16.40 kB
+2026-12-03T04:20:21.336Z	[custom build] dist/assets/KaTeX_Math-Italic-t53AETM-.woff2             16.44 kB
+2026-12-03T04:20:21.336Z	[custom build] dist/assets/KaTeX_Script-Regular-C5JkGWo-.ttf            16.65 kB
+2026-12-03T04:20:21.336Z	[custom build] dist/assets/KaTeX_Main-BoldItalic-DxDJ3AOS.woff2         16.78 kB
+2026-12-03T04:20:21.336Z	[custom build] dist/assets/KaTeX_Main-Italic-NWA7e6Wa.woff2             16.99 kB
+2026-12-03T04:20:21.336Z	[custom build] dist/assets/KaTeX_Math-BoldItalic-iY-2wyZ7.woff          18.67 kB
+2026-12-03T04:20:21.337Z	[custom build] dist/assets/KaTeX_Math-Italic-DA0__PXp.woff              18.75 kB
+2026-12-03T04:20:21.338Z	[custom build] dist/assets/KaTeX_Main-BoldItalic-SpSLRI95.woff          19.41 kB
+2026-12-03T04:20:21.339Z	[custom build] dist/assets/KaTeX_SansSerif-Regular-BNo7hRIc.ttf         19.44 kB
+2026-12-03T04:20:21.339Z	[custom build] dist/assets/KaTeX_Fraktur-Regular-CB_wures.ttf           19.57 kB
+2026-12-03T04:20:21.339Z	[custom build] dist/assets/KaTeX_Fraktur-Bold-BdnERNNW.ttf              19.58 kB
+2026-12-03T04:20:21.339Z	[custom build] dist/assets/KaTeX_Main-Italic-BMLOBm91.woff              19.68 kB
+2026-12-03T04:20:21.339Z	[custom build] dist/assets/KaTeX_SansSerif-Italic-YYjJ1zSn.ttf          22.36 kB
+2026-12-03T04:20:21.339Z	[custom build] dist/assets/KaTeX_SansSerif-Bold-CFMepnvq.ttf            24.50 kB
+2026-12-03T04:20:21.339Z	[custom build] dist/assets/KaTeX_Main-Bold-Cx986IdX.woff2               25.32 kB
+2026-12-03T04:20:21.339Z	[custom build] dist/assets/KaTeX_Main-Regular-B22Nviop.woff2            26.27 kB
+2026-12-03T04:20:21.340Z	[custom build] dist/assets/KaTeX_Typewriter-Regular-D3Ib7_Hf.ttf        27.56 kB
+2026-12-03T04:20:21.342Z	[custom build] dist/assets/KaTeX_AMS-Regular-BQhdFMY1.woff2             28.08 kB
+2026-12-03T04:20:21.342Z	[custom build] dist/assets/KaTeX_Main-Bold-Jm3AIy58.woff                29.91 kB
+2026-12-03T04:20:21.342Z	[custom build] dist/assets/KaTeX_Main-Regular-Dr94JaBh.woff             30.77 kB
+2026-12-03T04:20:21.342Z	[custom build] dist/assets/KaTeX_Math-BoldItalic-B3XSjfu4.ttf           31.20 kB
+2026-12-03T04:20:21.342Z	[custom build] dist/assets/KaTeX_Math-Italic-flOr_0UB.ttf               31.31 kB
+2026-12-03T04:20:21.342Z	[custom build] dist/assets/KaTeX_Main-BoldItalic-DzxPMmG6.ttf           32.97 kB
+2026-12-03T04:20:21.342Z	[custom build] dist/assets/KaTeX_AMS-Regular-DMm9YOAa.woff              33.52 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/KaTeX_Main-Italic-3WenGoN9.ttf               33.58 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/KaTeX_Main-Bold-waoOVXN0.ttf                 51.34 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/KaTeX_Main-Regular-ypZvNtVU.ttf              53.58 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/KaTeX_AMS-Regular-DRggAlZN.ttf               63.63 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/pdf.worker.min-CIqJB0yW.mjs               1,271.92 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/vendor-katex-CncCz0v6.css                    30.20 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/index-DZgV_3K4.css                          160.84 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/vendor-pdfjs-D6cr1-SP.css                   177.87 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/fetchingCenter-DacQiXAM.js                    0.15 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/check-DXwN2v7B.js                             0.30 kB
+2026-12-03T04:20:21.344Z	[custom build] dist/assets/chevron-up-D1rZk5nN.js                        0.30 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/bookmark-BpbvRK-9.js                          0.34 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/arrow-up-right-DjPvCA6P.js                    0.34 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/clock-CMOxB2Hj.js                             0.36 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/user-Bif6F2NT.js                              0.37 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/rotate-ccw-DQT_H-iB.js                        0.37 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/circle-x-B_-A-N2P.js                          0.38 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/table-2-B_a05tpo.js                           0.39 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/ellipsis-vertical-D5ZABn21.js                 0.41 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/presentation-D4JAUM4i.js                      0.41 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/copy-BgWmFVk_.js                              0.41 kB
+2026-12-03T04:20:21.345Z	[custom build] dist/assets/circle-help-DVtVzuP3.js                       0.41 kB
+2026-12-03T04:20:21.346Z	[custom build] dist/assets/link-2-Dvn45vJ6.js                            0.41 kB
+2026-12-03T04:20:21.346Z	[custom build] dist/assets/globe-DEQzS1nw.js                             0.42 kB
+2026-12-03T04:20:21.346Z	[custom build] dist/assets/arrow-right-left-C6fWIEO4.js                  0.42 kB
+2026-12-03T04:20:21.346Z	[custom build] dist/assets/video-DBZnG_CC.js                             0.42 kB
+2026-12-03T04:20:21.346Z	[custom build] dist/assets/circle-alert-BHXx0Bz_.js                      0.42 kB
+2026-12-03T04:20:21.346Z	[custom build] dist/assets/TutorialMain-CgSsSmuI.js                      0.43 kB
+2026-12-03T04:20:21.346Z	[custom build] dist/assets/calendar-UjAJ1Bfg.js                          0.43 kB
+2026-12-03T04:20:21.346Z	[custom build] dist/assets/upload-DdE0Deqw.js                            0.43 kB
+2026-12-03T04:20:21.348Z	[custom build] dist/assets/download-ByUJZEZa.js                          0.44 kB
+2026-12-03T04:20:21.348Z	[custom build] dist/assets/ArchivedBook-C-krPKUo.js                      0.44 kB
+2026-12-03T04:20:21.348Z	[custom build] dist/assets/eraser-Df0FVAbz.js                            0.44 kB
+2026-12-03T04:20:21.348Z	[custom build] dist/assets/pen-line-CMzpIkx-.js                          0.45 kB
+2026-12-03T04:20:21.348Z	[custom build] dist/assets/send-B8eV_lkl.js                              0.46 kB
+2026-12-03T04:20:21.348Z	[custom build] dist/assets/folder-open-CFdR1soX.js                       0.46 kB
+2026-12-03T04:20:21.348Z	[custom build] dist/assets/maximize-2-Di1gQIKu.js                        0.47 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/paperclip-CdSP8eC2.js                         0.47 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/list-BSpn5oNf.js                              0.48 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/PlusIcon-C-l6g_X_.js                          0.49 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/ChevronRightIcon-OJ3Z-RBX.js                  0.49 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/ChevronUpIcon-tc8MSkoK.js                     0.49 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/ChevronDownIcon-LOGxPsru.js                   0.49 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/PauseIcon-jyJfpJDU.js                         0.50 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/save-IM5ZYzVV.js                              0.50 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/list-ordered-B848LoXU.js                      0.50 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/ArrowUturnLeftIcon-vr5OaigS.js                0.51 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/server-DPQLRxa6.js                            0.51 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/pin-C7IYVeoK.js                               0.52 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/trash-2-CAzbjxfw.js                           0.53 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/MagnifyingGlassIcon-ypQLg9AU.js               0.54 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/DocumentViewerLoader-CTJeqBey.js              0.55 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/file-spreadsheet-BR0AKtaU.js                  0.55 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/ArrowUpTrayIcon-DR0OJ6pV.js                   0.57 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/ArrowDownTrayIcon-D_ePZg0U.js                 0.57 kB
+2026-12-03T04:20:21.349Z	[custom build] dist/assets/PlayIcon-BWy7news.js                          0.59 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/ArrowTopRightOnSquareIcon-BKnBbJYT.js         0.60 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/CloudArrowUpIcon-x0Ee_RI7.js                  0.61 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/InformationCircleIcon-sQCyMwvw.js             0.62 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/ExclamationTriangleIcon-CwkAHnf4.js           0.64 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/message-square-CoCG4qkz.js                    0.67 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/AdjustmentsHorizontalIcon-B2FEnZnI.js         0.67 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/useAsyncWorkflow-CAtv72H5.js                  0.68 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/sparkles-D8T-teW5.js                          0.68 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/LanguageIcon-EvbgjIjQ.js                      0.71 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/italic-pDBOuIXk.js                            0.72 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/PencilSquareIcon-Ca6tMlO9.js                  0.72 kB
+2026-12-03T04:20:21.350Z	[custom build] dist/assets/DocumentCheckIcon-CKZAx-rO.js                 0.75 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/sliders-horizontal-DQqN5oQ5.js                0.76 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/EyeIcon-DUAaYp0a.js                           0.76 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/FindArticle-nVXZZfJw.js                       0.77 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/PhotoIcon-Dr6TEfd_.js                         0.78 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/FolderOpenIcon-DiB_80M_.js                    0.80 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/TrashIcon-CjnyQioN.js                         0.88 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/underline-fPPJ1HXB.js                         0.88 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/AcademicCapIcon-CORfijfh.js                   0.93 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/DocumentDuplicateIcon-BbspLFEz.js             0.93 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/useGameLoaderState-BA96YIFr.js                0.97 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/ChatBubbleLeftRightIcon-Cr7Rniez.js           0.98 kB
+2026-12-03T04:20:21.351Z	[custom build] dist/assets/FormAutoTextarea-DzRe4PFt.js                  1.03 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/StopIcon-DfXyWzOC.js                          1.07 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/SparklesIcon-R3yNQkNw.js                      1.08 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/CodeBracketIcon-BH1bhC_b.js                   1.09 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/ArchivedArticle-DWyxg0J2.js                   1.35 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/StarIcon-CTv9JSK6.js                          1.49 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/SearchComponents-C3eos8wW.js                  1.94 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/aiErrorUtils-BnF8lfJy.js                      1.94 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/LibraryAbstractEditor-DDSv3xu2.js             1.96 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/useUnsavedChangesGuard-C8eUm3NZ.js            2.25 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/youtubeSearchService-Du5fNXYh.js              2.38 kB
+2026-12-03T04:20:21.352Z	[custom build] dist/assets/UnifiedDocumentViewer-ChVRgOsc.js             2.67 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/SandboxHubMain-ECSxNbBx.js                    2.77 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/PublicationFilePreviewModal-CNRUxRrU.js       3.26 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/geminiService-CuondDAZ.js                     3.40 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/PromotionDetailPage-DQtfOM8F.js               3.41 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/ModuleRestorationPlaceholder-C3FCG4xL.js      3.50 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/imageSearchService-vTjh2gZx.js                3.98 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/publicationHelpers-CkTZx5nE.js                4.30 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/urlDocumentService-cmXAm1Tv.js                4.37 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/teachingHelpers--BITr1jN.js                   4.38 kB
+2026-12-03T04:20:21.353Z	[custom build] dist/assets/FileThumbnailPreview-fJBZblwK.js              4.85 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/researchHelpers-BHqDZ5Xc.js                   5.04 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/RichTextEditor-C-2Lp5t6.js                    5.24 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/cslEngineService-BE7XZFgx.js                  5.32 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/libraryDuplicateUtils-BdJoh0sh.js             5.45 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/AttachedQuestion-BURRCAxa.js                  5.59 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/ExplanationLanguageModal-EKw3iovT.js          5.82 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/NotificationsPage-NeFb_8Q-.js                 6.28 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/AppTourHubPage-CE7Sz-Tm.js                    6.29 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/AllReview-BJk1O4YV.js                         6.75 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/verbatimQuoteService-DduQv2UV.js              6.93 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/LibraryMindmapTab-DsZzIvg6.js                 7.52 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/TeachingFilePreviewModal-CbRUCnf2.js          7.80 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/reviewCitationFileParser-Cu9vuyrO.js          7.95 kB
+2026-12-03T04:20:21.354Z	[custom build] dist/assets/TableComponents-OGV5GUXB.js                   8.18 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/CapacityPage-CjPj1--G.js                      8.27 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/CollaborationMain-JtBmDUm-.js                 8.76 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/ReviewProjectFormPage-BdAbUav9.js             9.06 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/ResourcePicker-DSksyJvD.js                    9.08 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/CitationModal-DohWESVE.js                     9.08 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/AddToFolderModal-CywVGk93.js                  9.12 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/FormDropdown-Bfp4QrGo.js                      9.28 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/usePublicationTourDemo-DfXVFLeu.js            9.61 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/useActivitiesTourDemo-sAToxU4G.js            10.13 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/TracerMain-COeCbAK5.js                       10.22 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/demoPdfGenerator-YI6M0sES.js                 10.85 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/ResearchNoteEditorPage-C-o3uiwD.js           10.93 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/PdfViewerSandboxMain-B3RMCI6J.js             11.09 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/AcademicRichText-CSYEbJW-.js                 11.93 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/LibraryFolderService-CZ13VtYZ.js             12.39 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/AddToQuestionGroupModal-COxfynys.js          12.70 kB
+2026-12-03T04:20:21.355Z	[custom build] dist/assets/es-Ck5JAjSO.js                               13.00 kB
+2026-12-03T04:20:21.356Z	[custom build] dist/assets/useLiteratureReviewTourDemo-CUUcFBas.js      13.10 kB
+2026-12-03T04:20:21.356Z	[custom build] 
+2026-12-03T04:20:21.670Z	[custom build] dist/assets/QuoteParaphraseModal-DHA_8vWu.js             13.11 kB
+2026-12-03T04:20:21.671Z	[custom build] dist/assets/ResearchDocumentationFolder-BR549Hm_.js      13.46 kB
+2026-12-03T04:20:21.671Z	[custom build] dist/assets/LibraryEditForm-Co0staK-.js                  13.56 kB
+2026-12-03T04:20:21.671Z	[custom build] dist/assets/vectorIllustrationComposer-BeCkrr0Q.js       13.86 kB
+2026-12-03T04:20:21.671Z	[custom build] dist/assets/QuestionDraftStore-DcLouYIc.js               13.90 kB
+2026-12-03T04:20:21.676Z	[custom build] dist/assets/TranslationSandboxMain-BGsazkSl.js           13.95 kB
+2026-12-03T04:20:21.676Z	[custom build] dist/assets/audioScriptAiService-FOgBiJBM.js             13.99 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/documentAiContextUtils-Clh07YaS.js           14.00 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/useResearchTourDemo-D4qjhyTU.js              14.41 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/ConsultationService-DuQsJGfw.js              14.49 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/CVPdfExportService-CmSi5Wyy.js               14.63 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/LibraryDetailSkeletons-CgLh4rrm.js           14.82 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/QuestionDetailView-Zk0Ikkkc.js               14.85 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/BrainstormingMain-C-cSYrKe.js                15.11 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/cvLayoutEngine-D6oBk9oK.js                   15.90 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/scrapingAntService-BB24IIVH.js               16.00 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/QuestionService-utWMzuax.js                  16.45 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/PublicationMain-m5fe4krH.js                  16.65 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/academicSearchService-tZSSsbqs.js            17.57 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/useTeachingTourDemo-N2dalcJh.js              17.93 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/libraryDemoFixtures-D9YH7a2b.js              18.05 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/ImageSearchSandboxMain-DQ98Fnyo.js           18.42 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/CbtFocusMode-BZpmVbN7.js                     18.65 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/AddCollectionService-CC2L-Xdl.js             18.98 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/YoutubeSearchSandboxMain-7FnHMnwo.js         19.41 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/TeachingVault-BpJoZrZI.js                    19.58 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/audioCompressionService-CyrPLRMg.js          19.93 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/ResearchReferenceNotesPage-CMmWbk8z.js       20.12 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/useLibraryTourDemo-BRXrf2Qz.js               20.54 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/TeachingMain-Bh5pIoFf.js                     21.57 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/QuestionExportModal-BfeJcZ-p.js              21.91 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/ResearchQuoteFinderPage-IzCsLdJJ.js          22.38 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/cslDefinitions-CuA4-epK.js                   23.40 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/ActivityMain-6PKzf4d8.js                     25.35 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/LibraryAudioTab-D9yg9AJo.js                  25.90 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/universalAiService-DGHeUbhq.js               26.50 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/SavedLiteratureView-f165u9DB.js              26.64 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/rough.esm-Bezi_fjY.js                        27.68 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/ImageGenSandboxMain-Bko6nea4.js              27.95 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/explanationInsightService-DQbO4kO-.js        28.36 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/useBrainstormingTourDemo-C8hOf_HE.js         28.44 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/NotebookMain-CioTfcuo.js                     29.14 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/mp4-muxer-CR73arlb.js                        31.18 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/purify.es-OCMfzXPk.js                        32.02 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/CVMain-BGaDcG3D.js                           32.28 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/FullscreenGameLoader-3rgYou_W.js             33.07 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/UserProfileView-CZz13_Cq.js                  36.02 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/pdfExportUtils-i9qu-KEF.js                   37.09 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/ReviewService-DVTPJi5s.js                    38.89 kB
+2026-12-03T04:20:21.677Z	[custom build] dist/assets/AcademicSearchSandboxMain-CR_ObBFq.js        40.35 kB
+2026-12-03T04:20:21.678Z	[custom build] dist/assets/ActivityDetailPage-vwmJ4NLe.js               40.47 kB
+2026-12-03T04:20:21.678Z	[custom build] dist/assets/aiKeyRosterService-COD54zWG.js               41.49 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/LibraryMain-twxhbgtJ.js                      44.13 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/PublicationDetailPage-XF-P3FfI.js            46.05 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/ExtractionSandboxMain-Cn3snKQ4.js            47.09 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/TeachingReportPage-CRjfbuTP.js               47.97 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/TeachingDetail-CNz70TfO.js                   52.91 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/FoldersMain-MeihB0Cw.js                      53.20 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/LibraryForm-CP0K3u4V.js                      55.50 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/CVBuilderPage-oonfBKdb.js                    55.62 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/LoaderSandboxMain-CY2NTQcA.js                55.64 kB
+2026-12-03T04:20:21.682Z	[custom build] dist/assets/ConnectionTestMain-D0Ptd1x8.js               57.65 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/LibraryVisualTab-D9Mpm-7P.js                 71.35 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/AllQuestion-CSP6_VhD.js                      74.50 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/InteractiveOfficeViewer-CpJrWe7l.js          86.39 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/NoteEditorPage-_CsdscZ9.js                   86.73 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/ReviewDetail-Dp6c4eA7.js                     87.04 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/BrainstormingDetail-rFHZgDGj.js              91.69 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/LibraryVideoTab-C8HQ1M7r.js                 106.14 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/MindmapCanvas-C6TNMj8S.js                   108.52 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/InteractivePdfViewer-Bz8bRkrg.js            111.09 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/TracerDetail-gqJuyDgd.js                    113.85 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/ApiKeyManagerPage-toi7I74l.js               119.82 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/LibraryPerformancePage-DRLeWh5F.js          120.48 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/lamejs-DZQw-GQ8.js                          168.96 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/vendor-xyflow-Bz8i01U-.js                   191.52 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/vendor-charts-C9RPNmMM.js                   222.70 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/opentype-DHZoeVXQ.js                        241.76 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/vendor-katex-DQgjwfhB.js                    258.62 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/citeproc_commonjs-CA6j0Cug.js               376.22 kB
+2026-12-03T04:20:21.683Z	[custom build] dist/assets/LibraryDetailView-D2vk7T2K.js               378.44 kB
+2026-12-03T04:20:21.684Z	[custom build] dist/assets/PDFButton-DO7jLVSw.js                       427.56 kB
+2026-12-03T04:20:21.684Z	[custom build] dist/assets/vendor-pdfjs-Dr4XFp2e.js                    450.98 kB
+2026-12-03T04:20:21.684Z	[custom build] dist/assets/vendor-office-D14bC5Zd.js                   876.34 kB
+2026-12-03T04:20:21.684Z	[custom build] dist/assets/index-8jqvM89X.js                         1,195.45 kB
+2026-12-03T04:20:21.684Z	[custom build] ✓ built in 19.82s
+2026-12-03T04:20:21.684Z	[custom build] 
+2026-12-03T04:20:21.684Z	[custom build] PWA v0.19.8
+2026-12-03T04:20:21.684Z	[custom build] Building src/sw.ts service worker ("es" format)...
+2026-12-03T04:20:21.684Z	[custom build] vite v5.4.21 building for production...
+2026-12-03T04:20:21.684Z	[custom build] 
+2026-12-03T04:20:21.685Z	[custom build] transforming...
+2026-12-03T04:20:21.685Z	[custom build] 
+2026-12-03T04:20:21.849Z	[custom build] ✓ 92 modules transformed.
+2026-12-03T04:20:21.849Z	[custom build] 
+2026-12-03T04:20:21.868Z	[custom build] rendering chunks...
+2026-12-03T04:20:21.868Z	[custom build] 
+2026-12-03T04:20:21.869Z	[custom build] computing gzip size...
+2026-12-03T04:20:21.869Z	[custom build] 
+2026-12-03T04:20:21.873Z	[custom build] dist/sw.mjs  25.12 kB │ gzip: 8.33 kB
+2026-12-03T04:20:21.873Z	[custom build] 
+2026-12-03T04:20:21.873Z	[custom build] ✓ built in 207ms
+2026-12-03T04:20:21.873Z	[custom build] 
+2026-12-03T04:20:21.933Z	[custom build] 
+2026-12-03T04:20:21.933Z	[custom build] PWA v0.19.8
+2026-12-03T04:20:21.933Z	[custom build] mode      injectManifest
+2026-12-03T04:20:21.933Z	[custom build] format:   es
+2026-12-03T04:20:21.933Z	[custom build] precache  5 entries (1327.05 KiB)
+2026-12-03T04:20:21.933Z	[custom build] files generated
+2026-12-03T04:20:21.933Z	[custom build]   dist/sw.js
+2026-12-03T04:20:21.933Z	[custom build] 
+2026-12-03T04:20:22.155Z	▲ [WARNING] Failed to match Worker name. Your config file is using the Worker name "xeenaps-pkm", but the CI system expected "xeenaps-v2". Overriding using the CI provided Worker name. Workers Builds connected builds will attempt to open a pull request to resolve this config name mismatch.
+2026-12-03T04:20:22.155Z	
+2026-12-03T04:20:22.155Z	
+2026-12-03T04:20:24.457Z	🌀 Building list of assets...
+2026-12-03T04:20:24.460Z	✨ Read 400 files from the assets directory /opt/buildhome/repo/dist
+2026-12-03T04:20:24.675Z	🌀 Starting asset upload...
+2026-12-03T04:20:26.803Z	🌀 Found 394 new or modified static assets to upload. Proceeding with upload...
+2026-12-03T04:20:26.803Z	+ /registerSW.js
+2026-12-03T04:20:26.803Z	+ /assets/chevron-up-D1rZk5nN.js
+2026-12-03T04:20:26.803Z	+ /assets/clock-CMOxB2Hj.js
+2026-12-03T04:20:26.803Z	+ /assets/circle-x-B_-A-N2P.js
+2026-12-03T04:20:26.803Z	+ /assets/presentation-D4JAUM4i.js
+2026-12-03T04:20:26.803Z	+ /assets/link-2-Dvn45vJ6.js
+2026-12-03T04:20:26.803Z	+ /assets/video-DBZnG_CC.js
+2026-12-03T04:20:26.803Z	+ /assets/calendar-UjAJ1Bfg.js
+2026-12-03T04:20:26.804Z	+ /assets/ArchivedBook-C-krPKUo.js
+2026-12-03T04:20:26.804Z	+ /assets/send-B8eV_lkl.js
+2026-12-03T04:20:26.804Z	+ /assets/paperclip-CdSP8eC2.js
+2026-12-03T04:20:26.804Z	+ /assets/ChevronRightIcon-OJ3Z-RBX.js
+2026-12-03T04:20:26.804Z	+ /assets/PauseIcon-jyJfpJDU.js
+2026-12-03T04:20:26.804Z	+ /assets/ArrowUturnLeftIcon-vr5OaigS.js
+2026-12-03T04:20:26.804Z	+ /assets/trash-2-CAzbjxfw.js
+2026-12-03T04:20:26.804Z	+ /assets/file-spreadsheet-BR0AKtaU.js
+2026-12-03T04:20:26.804Z	+ /assets/PlayIcon-BWy7news.js
+2026-12-03T04:20:26.804Z	+ /assets/InformationCircleIcon-sQCyMwvw.js
+2026-12-03T04:20:26.804Z	+ /assets/message-square-CoCG4qkz.js
+2026-12-03T04:20:26.804Z	+ /assets/useAsyncWorkflow-CAtv72H5.js
+2026-12-03T04:20:26.804Z	+ /assets/PencilSquareIcon-Ca6tMlO9.js
+2026-12-03T04:20:26.804Z	+ /assets/EyeIcon-DUAaYp0a.js
+2026-12-03T04:20:26.804Z	+ /assets/FolderOpenIcon-DiB_80M_.js
+2026-12-03T04:20:26.804Z	+ /assets/AcademicCapIcon-CORfijfh.js
+2026-12-03T04:20:26.804Z	+ /assets/ChatBubbleLeftRightIcon-Cr7Rniez.js
+2026-12-03T04:20:26.804Z	+ /assets/SparklesIcon-R3yNQkNw.js
+2026-12-03T04:20:26.805Z	+ /assets/StarIcon-CTv9JSK6.js
+2026-12-03T04:20:26.805Z	+ /assets/aiErrorUtils-BnF8lfJy.js
+2026-12-03T04:20:26.805Z	+ /assets/youtubeSearchService-Du5fNXYh.js
+2026-12-03T04:20:26.805Z	+ /assets/SandboxHubMain-ECSxNbBx.js
+2026-12-03T04:20:26.805Z	+ /assets/geminiService-CuondDAZ.js
+2026-12-03T04:20:26.805Z	+ /assets/imageSearchService-vTjh2gZx.js
+2026-12-03T04:20:26.805Z	+ /assets/teachingHelpers--BITr1jN.js
+2026-12-03T04:20:26.805Z	+ /assets/aistudio/image_84b1f68a.png
+2026-12-03T04:20:26.805Z	+ /assets/researchHelpers-BHqDZ5Xc.js
+2026-12-03T04:20:26.805Z	+ /assets/cslEngineService-BE7XZFgx.js
+2026-12-03T04:20:26.805Z	+ /assets/libraryDuplicateUtils-BdJoh0sh.js
+2026-12-03T04:20:26.805Z	+ /assets/ExplanationLanguageModal-EKw3iovT.js
+2026-12-03T04:20:26.805Z	+ /assets/aistudio/image_e7905896.png
+2026-12-03T04:20:26.809Z	+ /assets/NotificationsPage-NeFb_8Q-.js
+2026-12-03T04:20:26.810Z	+ /assets/AllReview-BJk1O4YV.js
+2026-12-03T04:20:26.810Z	+ /assets/verbatimQuoteService-DduQv2UV.js
+2026-12-03T04:20:26.810Z	+ /assets/LibraryMindmapTab-DsZzIvg6.js
+2026-12-03T04:20:26.810Z	+ /assets/aistudio/image_2608ba2a.png
+2026-12-03T04:20:26.810Z	+ /assets/TeachingFilePreviewModal-CbRUCnf2.js
+2026-12-03T04:20:26.810Z	+ /assets/reviewCitationFileParser-Cu9vuyrO.js
+2026-12-03T04:20:26.810Z	+ /assets/CollaborationMain-JtBmDUm-.js
+2026-12-03T04:20:26.810Z	+ /assets/ResourcePicker-DSksyJvD.js
+2026-12-03T04:20:26.810Z	+ /assets/FormDropdown-Bfp4QrGo.js
+2026-12-03T04:20:26.810Z	+ /assets/useActivitiesTourDemo-sAToxU4G.js
+2026-12-03T04:20:26.810Z	+ /assets/KaTeX_Size4-Regular-DWFBv043.ttf
+2026-12-03T04:20:26.810Z	+ /assets/ResearchNoteEditorPage-C-o3uiwD.js
+2026-12-03T04:20:26.810Z	+ /assets/KaTeX_Fraktur-Regular-CTYiF6lA.woff2
+2026-12-03T04:20:26.810Z	+ /assets/AcademicRichText-CSYEbJW-.js
+2026-12-03T04:20:26.810Z	+ /assets/KaTeX_Size1-Regular-Dbsnue_I.ttf
+2026-12-03T04:20:26.810Z	+ /assets/KaTeX_Caligraphic-Bold-ATXxdsX0.ttf
+2026-12-03T04:20:26.810Z	+ /assets/es-Ck5JAjSO.js
+2026-12-03T04:20:26.810Z	+ /assets/KaTeX_Fraktur-Regular-Dxdc4cR9.woff
+2026-12-03T04:20:26.810Z	+ /assets/LibraryEditForm-Co0staK-.js
+2026-12-03T04:20:26.810Z	+ /assets/QuestionDraftStore-DcLouYIc.js
+2026-12-03T04:20:26.810Z	+ /assets/audioScriptAiService-FOgBiJBM.js
+2026-12-03T04:20:26.810Z	+ /assets/aistudio/image_fb952068.png
+2026-12-03T04:20:26.810Z	+ /assets/useResearchTourDemo-D4qjhyTU.js
+2026-12-03T04:20:26.810Z	+ /assets/CVPdfExportService-CmSi5Wyy.js
+2026-12-03T04:20:26.811Z	+ /assets/BrainstormingMain-C-cSYrKe.js
+2026-12-03T04:20:26.811Z	+ /assets/cvLayoutEngine-D6oBk9oK.js
+2026-12-03T04:20:26.811Z	+ /assets/KaTeX_Math-BoldItalic-CZnvNsCZ.woff2
+2026-12-03T04:20:26.811Z	+ /assets/KaTeX_Script-Regular-C5JkGWo-.ttf
+2026-12-03T04:20:26.811Z	+ /assets/aistudio/image_1d80c348.png
+2026-12-03T04:20:26.811Z	+ /assets/useTeachingTourDemo-N2dalcJh.js
+2026-12-03T04:20:26.811Z	+ /assets/aistudio/image_fbf7d977.png
+2026-12-03T04:20:26.811Z	+ /assets/KaTeX_Math-Italic-DA0__PXp.woff
+2026-12-03T04:20:26.811Z	+ /assets/aistudio/image_24ccd581.png
+2026-12-03T04:20:26.811Z	+ /assets/KaTeX_SansSerif-Regular-BNo7hRIc.ttf
+2026-12-03T04:20:26.811Z	+ /assets/TeachingVault-BpJoZrZI.js
+2026-12-03T04:20:26.811Z	+ /assets/aistudio/image_9a7b2c5d.png
+2026-12-03T04:20:26.811Z	+ /assets/aistudio/image_5492dfaa.png
+2026-12-03T04:20:26.811Z	+ /assets/KaTeX_SansSerif-Italic-YYjJ1zSn.ttf
+2026-12-03T04:20:26.811Z	+ /assets/aistudio/image_917755d5.png
+2026-12-03T04:20:26.811Z	+ /assets/ActivityMain-6PKzf4d8.js
+2026-12-03T04:20:26.811Z	+ /assets/KaTeX_Main-Regular-B22Nviop.woff2
+2026-12-03T04:20:26.811Z	+ /assets/aistudio/image_59762fbc.png
+2026-12-03T04:20:26.811Z	+ /assets/rough.esm-Bezi_fjY.js
+2026-12-03T04:20:26.811Z	+ /assets/useBrainstormingTourDemo-C8hOf_HE.js
+2026-12-03T04:20:26.811Z	+ /assets/NotebookMain-CioTfcuo.js
+2026-12-03T04:20:26.811Z	+ /assets/aistudio/image_7a5660b5.png
+2026-12-03T04:20:26.811Z	+ /assets/KaTeX_Math-BoldItalic-B3XSjfu4.ttf
+2026-12-03T04:20:26.811Z	+ /assets/aistudio/image_e08590d8.png
+2026-12-03T04:20:26.811Z	+ /assets/KaTeX_Main-BoldItalic-DzxPMmG6.ttf
+2026-12-03T04:20:26.812Z	+ /assets/KaTeX_Main-Italic-3WenGoN9.ttf
+2026-12-03T04:20:26.812Z	+ /assets/aistudio/image_a974b426.png
+2026-12-03T04:20:26.812Z	+ /assets/aistudio/image_dfee51ae.png
+2026-12-03T04:20:26.812Z	+ /assets/ReviewService-DVTPJi5s.js
+2026-12-03T04:20:26.812Z	+ /assets/ActivityDetailPage-vwmJ4NLe.js
+2026-12-03T04:20:26.812Z	+ /assets/aistudio/image_bfb5241c.png
+2026-12-03T04:20:26.812Z	+ /assets/PublicationDetailPage-XF-P3FfI.js
+2026-12-03T04:20:26.812Z	+ /assets/TeachingReportPage-CRjfbuTP.js
+2026-12-03T04:20:26.812Z	+ /assets/KaTeX_Main-Bold-waoOVXN0.ttf
+2026-12-03T04:20:26.812Z	+ /assets/aistudio/image_d72d9b5d.png
+2026-12-03T04:20:26.812Z	+ /assets/KaTeX_Main-Regular-ypZvNtVU.ttf
+2026-12-03T04:20:26.812Z	   (truncating changed assets log, set `WRANGLER_LOG=debug` environment variable to see full diff)
+2026-12-03T04:20:29.997Z	Uploaded 131 of 394 assets
+2026-12-03T04:20:30.253Z	Uploaded 262 of 394 assets
+2026-12-03T04:20:30.758Z	Uploaded 394 of 394 assets
+2026-12-03T04:20:30.759Z	✨ Success! Uploaded 394 files (3.95 sec)
+2026-12-03T04:20:30.759Z	
+2026-12-03T04:20:30.827Z	Total Upload: 2147.10 KiB / gzip: 333.00 KiB
+2026-12-03T04:20:34.130Z	Your Worker has access to the following bindings:
+2026-12-03T04:20:34.130Z	Binding            Resource      
+2026-12-03T04:20:34.130Z	env.ASSETS         Assets        
+2026-12-03T04:20:34.130Z	
+2026-12-03T04:20:34.131Z	
+2026-12-03T04:20:34.131Z	Cloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md
+2026-12-03T04:20:34.132Z	
+2026-12-03T04:20:34.133Z	✘ [ERROR] A request to the Cloudflare API (/accounts/1e3ee27a6b5e6704357304de7d07d17a/workers/scripts/xeenaps-v2/versions) failed.
+2026-12-03T04:20:34.134Z	
+2026-12-03T04:20:34.134Z	  Invalid _redirects configuration:
+2026-12-03T04:20:34.134Z	  Line 1: Infinite loop detected in this rule. This would cause a redirect to strip `.html` or `/index` and end up triggering this rule again. [code: 100324]
+2026-12-03T04:20:34.134Z	
+2026-12-03T04:20:34.134Z	  
+2026-12-03T04:20:34.134Z	  If you think this is a bug, please open an issue at: https://github.com/cloudflare/workers-sdk/issues/new/choose
+2026-12-03T04:20:34.134Z	
+2026-12-03T04:20:34.134Z	
+2026-12-03T04:20:34.145Z	🪵  Logs were written to "/opt/buildhome/.config/.wrangler/logs/wrangler-2026-12-03_04-20-00_819.log"
+2026-12-03T04:20:34.267Z	Failed: error occurred while running deploy command

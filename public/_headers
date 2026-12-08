@@ -1,0 +1,7 @@
+/sw.js
+  Service-Worker-Allowed: /
+  Cache-Control: no-cache
+
+/registerSW.js
+  Service-Worker-Allowed: /
+  Cache-Control: no-cache
