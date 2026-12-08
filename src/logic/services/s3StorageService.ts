@@ -1,5 +1,11 @@
 import { getS3EnvironmentConfig } from '../constants';
-import { getSupabase } from '../libs/supabaseClient';
+import {
+  ensurePublicRuntimeEnv,
+  ensureSupabaseClient,
+  getPrimaryStoragePublicMeta,
+  getSupabase,
+} from '../libs/supabaseClient';
+import { getAuthHeaders } from './AccessService';
 import { encryptS3SecretKey, decryptS3SecretKey } from './storageCryptoService';
 import {
   STORAGE_LOCK_BYTES,
@@ -37,6 +43,7 @@ export interface S3NodeConfig {
   bucket: string;
   accessKeyId: string;
   secretAccessKey: string;
+  isServerManaged?: boolean;
 }
 
 export interface RegisteredStorageNode {
@@ -49,6 +56,7 @@ export interface RegisteredStorageNode {
   region: string;
   accessKeyId: string;
   secretAccessKey: string; // In-memory decrypted
+  isServerManaged?: boolean;
   quotaLimitBytes: number; // Default 4.5 GB Decimal SI (4,500,000,000)
   usedBytes?: number;
   objectCount?: number;
@@ -248,21 +256,61 @@ export const signS3Request = async (
   }
 };
 
+export const isServerManagedS3Config = (config?: S3NodeConfig | null): boolean =>
+  Boolean(
+    config &&
+      (config.isServerManaged || (!config.secretAccessKey && config.accessKeyId === 'ENV_MANAGED'))
+  );
+
 /**
- * Returns Primary Node #1 from environment configuration
+ * Returns Primary Node #1 from environment configuration (build-time or server-managed runtime)
  */
 export const getPrimaryS3Config = (): S3NodeConfig | null => {
   const env = getS3EnvironmentConfig();
-  if (!env.endpoint || !env.bucket || !env.accessKeyId || !env.secretAccessKey) {
-    return null;
+  if (env.endpoint && env.bucket && env.accessKeyId && env.secretAccessKey) {
+    return {
+      endpoint: env.endpoint,
+      region: env.region || 'auto',
+      bucket: env.bucket,
+      accessKeyId: env.accessKeyId,
+      secretAccessKey: env.secretAccessKey,
+      isServerManaged: false,
+    };
   }
-  return {
-    endpoint: env.endpoint,
-    region: env.region || 'auto',
-    bucket: env.bucket,
-    accessKeyId: env.accessKeyId,
-    secretAccessKey: env.secretAccessKey,
-  };
+
+  const runtimeMeta = getPrimaryStoragePublicMeta();
+  if (runtimeMeta?.configured && runtimeMeta.endpoint && runtimeMeta.bucket) {
+    return {
+      endpoint: runtimeMeta.endpoint,
+      region: runtimeMeta.region || 'auto',
+      bucket: runtimeMeta.bucket,
+      accessKeyId: 'ENV_MANAGED',
+      secretAccessKey: '',
+      isServerManaged: true,
+    };
+  }
+
+  const cachedPrimary = memoryNodesCache.find(
+    (n) =>
+      n.nodeId === 'node-01' &&
+      n.isServerManaged &&
+      n.endpoint &&
+      n.endpoint !== 'ENV_MANAGED' &&
+      n.bucket &&
+      n.bucket !== 'ENV_MANAGED'
+  );
+  if (cachedPrimary) {
+    return {
+      endpoint: cachedPrimary.endpoint,
+      region: cachedPrimary.region || 'auto',
+      bucket: cachedPrimary.bucket,
+      accessKeyId: 'ENV_MANAGED',
+      secretAccessKey: '',
+      isServerManaged: true,
+    };
+  }
+
+  return null;
 };
 
 const isSameS3Config = (a?: S3NodeConfig | null, b?: S3NodeConfig | null): boolean => {
@@ -288,16 +336,24 @@ const getOrderedNodeCandidates = (): OrderedNodeCandidate[] => {
 
   const primary = getPrimaryS3Config();
   if (primary) {
+    const cachedNode1 = memoryNodesCache.find((n) => n.nodeId === 'node-01');
     byId.set('node-01', {
       nodeId: 'node-01',
-      label: 'Tigris Node 1 (Primary .ENV)',
+      label: cachedNode1?.label || 'Tigris Node 1 (Primary .ENV)',
       config: primary,
-      quotaLimitBytes: STORAGE_LOCK_BYTES,
+      quotaLimitBytes:
+        cachedNode1?.quotaLimitBytes && cachedNode1.quotaLimitBytes > 0
+          ? cachedNode1.quotaLimitBytes
+          : STORAGE_LOCK_BYTES,
+      usedBytes: cachedNode1?.usedBytes,
     });
   }
 
   for (const node of memoryNodesCache) {
-    if (!node.endpoint || !node.bucket || !node.accessKeyId || !node.secretAccessKey) {
+    if (!node.endpoint || !node.bucket || !node.accessKeyId || (!node.secretAccessKey && !node.isServerManaged)) {
+      continue;
+    }
+    if (node.nodeId === 'node-01' && node.endpoint === 'ENV_MANAGED' && !primary) {
       continue;
     }
     byId.set(node.nodeId, {
@@ -309,6 +365,7 @@ const getOrderedNodeCandidates = (): OrderedNodeCandidate[] => {
         bucket: node.bucket,
         accessKeyId: node.accessKeyId,
         secretAccessKey: node.secretAccessKey,
+        isServerManaged: node.isServerManaged,
       },
       quotaLimitBytes:
         node.quotaLimitBytes && node.quotaLimitBytes > 0
@@ -337,13 +394,14 @@ const getOrderedNodeCandidates = (): OrderedNodeCandidate[] => {
 export const getActiveS3Config = (): S3NodeConfig | null => {
   if (activeNodeIdState !== 'node-01') {
     const foundNode = memoryNodesCache.find((n) => n.nodeId === activeNodeIdState);
-    if (foundNode && foundNode.secretAccessKey) {
+    if (foundNode && (foundNode.secretAccessKey || foundNode.isServerManaged)) {
       return {
         endpoint: foundNode.endpoint,
         region: foundNode.region || 'auto',
         bucket: foundNode.bucket,
         accessKeyId: foundNode.accessKeyId,
         secretAccessKey: foundNode.secretAccessKey,
+        isServerManaged: foundNode.isServerManaged,
       };
     }
   }
@@ -354,7 +412,7 @@ export const getActiveS3Config = (): S3NodeConfig | null => {
   }
 
   const firstConfigured = memoryNodesCache.find(
-    (n) => Boolean(n.endpoint && n.bucket && n.accessKeyId && n.secretAccessKey)
+    (n) => Boolean(n.endpoint && n.bucket && n.accessKeyId && (n.secretAccessKey || n.isServerManaged))
   );
   if (firstConfigured) {
     return {
@@ -363,6 +421,7 @@ export const getActiveS3Config = (): S3NodeConfig | null => {
       bucket: firstConfigured.bucket,
       accessKeyId: firstConfigured.accessKeyId,
       secretAccessKey: firstConfigured.secretAccessKey,
+      isServerManaged: firstConfigured.isServerManaged,
     };
   }
 
@@ -426,8 +485,13 @@ export const getRegisteredNodeConfigById = (nodeId?: string | null): S3NodeConfi
   const cleanId = typeof nodeId === 'string' ? nodeId.trim() : '';
   if (!cleanId) return null;
 
+  if (cleanId === 'node-01') {
+    const primary = getPrimaryS3Config();
+    if (primary) return primary;
+  }
+
   const matched = memoryNodesCache.find(
-    (n) => n.nodeId === cleanId && Boolean(n.secretAccessKey)
+    (n) => n.nodeId === cleanId && (Boolean(n.secretAccessKey) || Boolean(n.isServerManaged))
   );
   if (matched) {
     return {
@@ -436,11 +500,8 @@ export const getRegisteredNodeConfigById = (nodeId?: string | null): S3NodeConfi
       bucket: matched.bucket,
       accessKeyId: matched.accessKeyId,
       secretAccessKey: matched.secretAccessKey,
+      isServerManaged: matched.isServerManaged,
     };
-  }
-
-  if (cleanId === 'node-01') {
-    return getPrimaryS3Config();
   }
 
   return null;
@@ -563,7 +624,7 @@ export const resolveS3ConfigForFile = (
         (n) =>
           n.bucket === targetBucket &&
           n.endpoint.trim().replace(/\/$/, '').toLowerCase() === targetOrigin &&
-          n.secretAccessKey
+          (Boolean(n.secretAccessKey) || Boolean(n.isServerManaged))
       );
       if (exactCached) {
         return {
@@ -572,6 +633,7 @@ export const resolveS3ConfigForFile = (
           bucket: exactCached.bucket,
           accessKeyId: exactCached.accessKeyId,
           secretAccessKey: exactCached.secretAccessKey,
+          isServerManaged: exactCached.isServerManaged,
         };
       }
       if (
@@ -585,7 +647,7 @@ export const resolveS3ConfigForFile = (
 
     // 2. Exact bucket name match
     const bucketCached = memoryNodesCache.find(
-      (n) => n.bucket === targetBucket && n.secretAccessKey
+      (n) => n.bucket === targetBucket && (Boolean(n.secretAccessKey) || Boolean(n.isServerManaged))
     );
     if (bucketCached) {
       return {
@@ -594,6 +656,7 @@ export const resolveS3ConfigForFile = (
         bucket: bucketCached.bucket,
         accessKeyId: bucketCached.accessKeyId,
         secretAccessKey: bucketCached.secretAccessKey,
+        isServerManaged: bucketCached.isServerManaged,
       };
     }
 
@@ -645,7 +708,10 @@ let inFlightNodeHydration: Promise<RegisteredStorageNode[]> | null = null;
  * once per session so uploads and presigned URLs work seamlessly outside Storage Settings.
  */
 export const ensureStorageNodesHydrated = async (): Promise<void> => {
-  if (memoryNodesCache.length > 0) return;
+  await ensurePublicRuntimeEnv().catch(() => {});
+  const hasPrimary = Boolean(getPrimaryS3Config());
+  const cachedHasPrimary = memoryNodesCache.some((n) => n.nodeId === 'node-01');
+  if (memoryNodesCache.length > 0 && (!hasPrimary || cachedHasPrimary)) return;
   if (!inFlightNodeHydration) {
     inFlightNodeHydration = fetchRegisteredStorageNodes().finally(() => {
       inFlightNodeHydration = null;
@@ -654,18 +720,29 @@ export const ensureStorageNodesHydrated = async (): Promise<void> => {
   await inFlightNodeHydration.catch(() => []);
 };
 
-const seedQuotaCacheFromNode = (node: RegisteredStorageNode): void => {
-  if (node.usedBytes === undefined && node.objectCount === undefined) return;
+const seedQuotaCacheFromNode = (node: RegisteredStorageNode, forceRefreshCache: boolean = false): void => {
+  if (node.usedBytes === undefined && node.objectCount === undefined && !node.quotaLimitBytes) return;
   const cacheKey = `${node.endpoint.replace(/\/$/, '')}_${node.bucket}`;
-  if (cachedQuotaInfo[cacheKey] && Date.now() - cachedQuotaInfo[cacheKey].timestamp < QUOTA_CACHE_TTL_MS) {
+  const existingEntry = cachedQuotaInfo[cacheKey];
+  const effectiveLimit = node.quotaLimitBytes || STORAGE_LOCK_BYTES;
+  const effectiveUsed = node.usedBytes || 0;
+  const effectiveCount = node.objectCount || 0;
+  if (
+    !forceRefreshCache &&
+    existingEntry &&
+    Date.now() - existingEntry.timestamp < QUOTA_CACHE_TTL_MS &&
+    existingEntry.data.limitBytes === effectiveLimit &&
+    existingEntry.data.usedBytes === effectiveUsed &&
+    existingEntry.data.fileCount === effectiveCount
+  ) {
     return;
   }
   const quotaData = buildQuotaInfoFromLedger({
     nodeId: node.nodeId,
     label: node.label || node.bucket,
-    usedBytes: node.usedBytes || 0,
-    limitBytes: node.quotaLimitBytes || STORAGE_LOCK_BYTES,
-    fileCount: node.objectCount || 0,
+    usedBytes: effectiveUsed,
+    limitBytes: effectiveLimit,
+    fileCount: effectiveCount,
     isLocked: node.isLocked,
     lastChecked: node.lastCalibratedAt ? Date.parse(node.lastCalibratedAt) || Date.now() : Date.now(),
   });
@@ -682,12 +759,13 @@ const seedQuotaCacheFromNode = (node: RegisteredStorageNode): void => {
 export const fetchRegisteredStorageNodes = async (
   masterPassword?: string
 ): Promise<RegisteredStorageNode[]> => {
-  const client = getSupabase();
+  await ensurePublicRuntimeEnv().catch(() => {});
+  const client = (await ensureSupabaseClient()) || getSupabase();
   const primary = getPrimaryS3Config();
 
   const result: RegisteredStorageNode[] = [];
 
-  // Always include Node #1 from .env
+  // Always include Node #1 from .env / server-managed runtime
   let primaryNodeEntry: RegisteredStorageNode | null = null;
   if (primary) {
     primaryNodeEntry = {
@@ -699,6 +777,7 @@ export const fetchRegisteredStorageNodes = async (
       region: primary.region,
       accessKeyId: primary.accessKeyId,
       secretAccessKey: primary.secretAccessKey,
+      isServerManaged: Boolean(primary.isServerManaged),
       quotaLimitBytes: STORAGE_LOCK_BYTES, // 4.5 GB Desimal SI
       isActive: activeNodeIdState === 'node-01',
       notes: 'Storage node utama yang terkonfigurasi di environment.',
@@ -746,7 +825,6 @@ export const fetchRegisteredStorageNodes = async (
         const isLocked = Boolean(row.is_locked) || usedBytes >= standardizedLimit;
 
         if (row.node_id === 'node-01') {
-          // Merge DB quota ledger onto .env-backed node-01 without duplicating the card
           if (primaryNodeEntry) {
             primaryNodeEntry.id = row.id;
             primaryNodeEntry.quotaLimitBytes = standardizedLimit;
@@ -755,7 +833,30 @@ export const fetchRegisteredStorageNodes = async (
             primaryNodeEntry.isLocked = isLocked;
             primaryNodeEntry.lastCalibratedAt = row.last_calibrated_at || null;
             primaryNodeEntry.isActive = activeNodeIdState === 'node-01';
-            seedQuotaCacheFromNode(primaryNodeEntry);
+            seedQuotaCacheFromNode(primaryNodeEntry, true);
+          } else {
+            // Preserve node-01 DB ledger even if runtime metadata wasn't injected yet
+            primaryNodeEntry = {
+              id: row.id,
+              nodeId: 'node-01',
+              label: row.label || 'Tigris Node 1 (Primary .ENV)',
+              provider: row.provider || 'TIGRIS_S3',
+              endpoint: row.endpoint || 'ENV_MANAGED',
+              bucket: row.bucket || 'ENV_MANAGED',
+              region: row.region || 'auto',
+              accessKeyId: row.access_key_id || 'ENV_MANAGED',
+              secretAccessKey: '',
+              isServerManaged: row.access_key_id === 'ENV_MANAGED' || !row.encrypted_secret_key,
+              quotaLimitBytes: standardizedLimit,
+              usedBytes,
+              objectCount,
+              isLocked,
+              lastCalibratedAt: row.last_calibrated_at || null,
+              isActive: activeNodeIdState === 'node-01',
+              notes: row.notes || 'Ledger kuota node environment utama.',
+            };
+            result.unshift(primaryNodeEntry);
+            seedQuotaCacheFromNode(primaryNodeEntry, true);
           }
           continue;
         }
@@ -777,6 +878,7 @@ export const fetchRegisteredStorageNodes = async (
           region: row.region || 'auto',
           accessKeyId: row.access_key_id,
           secretAccessKey: decryptedSecret,
+          isServerManaged: false,
           quotaLimitBytes: standardizedLimit,
           usedBytes,
           objectCount,
@@ -786,7 +888,7 @@ export const fetchRegisteredStorageNodes = async (
           notes: row.notes,
         };
         result.push(nodeEntry);
-        seedQuotaCacheFromNode(nodeEntry);
+        seedQuotaCacheFromNode(nodeEntry, true);
       }
 
       if (primaryNodeEntry) {
@@ -893,12 +995,14 @@ export const updateNodeQuotaLimitInService = async (
         region: primary.region,
         accessKeyId: primary.accessKeyId,
         secretAccessKey: primary.secretAccessKey,
+        isServerManaged: primary.isServerManaged,
         quotaLimitBytes: row.quotaLimitBytes,
         usedBytes: row.usedBytes,
         objectCount: row.objectCount,
         isLocked: row.isLocked,
         isActive: activeNodeIdState === 'node-01',
       };
+      memoryNodesCache = [matchedNode, ...memoryNodesCache];
     }
   }
 
@@ -1034,6 +1138,39 @@ export interface CalibrateAllNodesResult {
 
 let inFlightCalibrationPromise: Promise<CalibrateAllNodesResult> | null = null;
 
+const calibrateServerManagedPrimaryNode = async (): Promise<{
+  totalBytes: number;
+  fileCount: number;
+  ledger?: {
+    usedBytes: number;
+    objectCount: number;
+    isLocked: boolean;
+    quotaLimitBytes: number;
+    lastCalibratedAt?: string | null;
+  } | null;
+}> => {
+  const res = await fetch('/api/storage/calibrate', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify({ nodeId: 'node-01' }),
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.status !== 'success') {
+    throw new Error(data?.message || `HTTP ${res.status}: Failed to calibrate primary storage node.`);
+  }
+
+  return {
+    totalBytes: Math.max(0, Number(data.totalBytes) || 0),
+    fileCount: Math.max(0, Number(data.fileCount) || 0),
+    ledger: data.ledger || null,
+  };
+};
+
 const executeCalibrateAllStorageNodes = async (
   onProgress?: (current: number, total: number, nodeLabel: string) => void
 ): Promise<CalibrateAllNodesResult> => {
@@ -1064,17 +1201,40 @@ const executeCalibrateAllStorageNodes = async (
       region: node.region || 'auto',
       accessKeyId: node.accessKeyId,
       secretAccessKey: node.secretAccessKey,
+      isServerManaged: node.isServerManaged,
     };
 
-    if (!config.endpoint || !config.bucket || !config.accessKeyId || !config.secretAccessKey) {
+    const isServerPrimary = node.nodeId === 'node-01' && isServerManagedS3Config(config);
+
+    if (!isServerPrimary && (!config.endpoint || !config.bucket || !config.accessKeyId || !config.secretAccessKey)) {
       failedNodes.push(node.label || node.nodeId);
       updatedNodes.push(node);
       continue;
     }
 
     try {
-      const { totalBytes, fileCount } = await scanBucketPhysicalUsage(config);
-      const dbLedger = await reconcileStorageNodeSnapshot(node.nodeId, totalBytes, fileCount);
+      let totalBytes = 0;
+      let fileCount = 0;
+      let dbLedger: {
+        usedBytes: number;
+        objectCount: number;
+        isLocked: boolean;
+        quotaLimitBytes: number;
+        lastCalibratedAt?: string | null;
+      } | null = null;
+
+      if (isServerPrimary) {
+        const serverCal = await calibrateServerManagedPrimaryNode();
+        totalBytes = serverCal.totalBytes;
+        fileCount = serverCal.fileCount;
+        dbLedger = serverCal.ledger || (await reconcileStorageNodeSnapshot(node.nodeId, totalBytes, fileCount));
+      } else {
+        const scanned = await scanBucketPhysicalUsage(config);
+        totalBytes = scanned.totalBytes;
+        fileCount = scanned.fileCount;
+        dbLedger = await reconcileStorageNodeSnapshot(node.nodeId, totalBytes, fileCount);
+      }
+
       const effectiveLimitBytes =
         dbLedger?.quotaLimitBytes || node.quotaLimitBytes || STORAGE_LOCK_BYTES;
 
@@ -1101,7 +1261,7 @@ const executeCalibrateAllStorageNodes = async (
         usedBytes: totalBytes,
         objectCount: fileCount,
         isLocked: quotaResult.isFull,
-        lastCalibratedAt: nowIso,
+        lastCalibratedAt: dbLedger?.lastCalibratedAt || nowIso,
       });
       calibratedCount++;
     } catch {
@@ -1159,6 +1319,9 @@ export const getTigrisStorageQuota = async (
   customConfig?: S3NodeConfig | null,
   forceRefresh: boolean = false
 ): Promise<StorageQuotaInfo> => {
+  if (!customConfig) {
+    await ensureStorageNodesHydrated().catch(() => {});
+  }
   const config = customConfig || getActiveS3Config();
   const resolvedNodeId = config ? resolveNodeIdForConfig(config) : 'none';
   const memNodeInitial = memoryNodesCache.find((n) => n.nodeId === resolvedNodeId);
@@ -1229,10 +1392,32 @@ export const getTigrisStorageQuota = async (
   }
 
   try {
-    const { totalBytes, fileCount } = await scanBucketPhysicalUsage(config);
+    let totalBytes = 0;
+    let fileCount = 0;
+    let dbLedger: Awaited<ReturnType<typeof reconcileStorageNodeSnapshot>> | null = null;
+
+    if (nodeId === 'node-01' && isServerManagedS3Config(config)) {
+      const serverCal = await calibrateServerManagedPrimaryNode();
+      totalBytes = serverCal.totalBytes;
+      fileCount = serverCal.fileCount;
+      dbLedger = serverCal.ledger
+        ? {
+            nodeId: 'node-01',
+            usedBytes: serverCal.ledger.usedBytes,
+            objectCount: serverCal.ledger.objectCount,
+            isLocked: serverCal.ledger.isLocked,
+            quotaLimitBytes: serverCal.ledger.quotaLimitBytes,
+            lastCalibratedAt: serverCal.ledger.lastCalibratedAt || null,
+          }
+        : await reconcileStorageNodeSnapshot(nodeId, totalBytes, fileCount);
+    } else {
+      const scanned = await scanBucketPhysicalUsage(config);
+      totalBytes = scanned.totalBytes;
+      fileCount = scanned.fileCount;
+      dbLedger = await reconcileStorageNodeSnapshot(nodeId, totalBytes, fileCount);
+    }
 
     const memoryNode = memoryNodesCache.find((n) => n.nodeId === nodeId);
-    const dbLedger = await reconcileStorageNodeSnapshot(nodeId, totalBytes, fileCount);
     const effectiveLimitBytes =
       dbLedger?.quotaLimitBytes || memoryNode?.quotaLimitBytes || limitBytes;
 
@@ -1260,7 +1445,7 @@ export const getTigrisStorageQuota = async (
             usedBytes: totalBytes,
             objectCount: fileCount,
             isLocked: quotaResult.isFull,
-            lastCalibratedAt: new Date(now).toISOString(),
+            lastCalibratedAt: dbLedger?.lastCalibratedAt || new Date(now).toISOString(),
           }
         : n
     );
@@ -1501,32 +1686,68 @@ export const uploadFileToS3Node = async (
 
     const fileBuffer = await file.arrayBuffer();
     const contentType = file.type || 'application/octet-stream';
-    const authHeaders = await signS3Request('PUT', uploadUrl, config, fileBuffer, contentType);
+    const providerName = config.endpoint.includes('tigris') || config.accessKeyId.startsWith('tid_') || isServerManagedS3Config(config) ? 'TIGRIS_S3' : 'B2_S3';
 
-    // Direct HTTP Upload to S3 Endpoint with SigV4
-    const response = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: authHeaders,
-      body: fileBuffer,
-    });
+    let finalUploadUrl = uploadUrl;
+    let presignedFromServer = '';
 
-    if (onProgress) onProgress(100);
+    if (isServerManagedS3Config(config)) {
+      const apiRes = await fetch(`/api/storage/s3?action=put&key=${encodeURIComponent(fileId)}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: {
+          ...getAuthHeaders(),
+          'Content-Type': 'application/octet-stream',
+          'X-File-Content-Type': contentType,
+        },
+        body: fileBuffer,
+      });
 
-    const providerName = config.endpoint.includes('tigris') || config.accessKeyId.startsWith('tid_') ? 'TIGRIS_S3' : 'B2_S3';
+      if (onProgress) onProgress(100);
+      const apiData = await apiRes.json().catch(() => null);
 
-    if (!response.ok) {
-      const errBody = await response.text().catch(() => '');
-      const errMsg = `S3 upload failed (HTTP ${response.status}${errBody ? `: ${errBody.slice(0, 120)}` : ''})`;
-      console.warn(`[S3 Direct Upload] ${errMsg}.`);
-      return {
-        fileId,
-        storageNodeUrl: uploadUrl,
-        provider: providerName,
-        publicOrPresignedUrl: URL.createObjectURL(file),
-        status: 'fallback',
-        nodeId,
-        error: errMsg,
-      };
+      if (!apiRes.ok || apiData?.status !== 'success') {
+        const errMsg = apiData?.message || `S3 upload failed (HTTP ${apiRes.status})`;
+        console.warn(`[S3 Server Proxy Upload] ${errMsg}.`);
+        return {
+          fileId,
+          storageNodeUrl: uploadUrl,
+          provider: providerName,
+          publicOrPresignedUrl: URL.createObjectURL(file),
+          status: 'fallback',
+          nodeId,
+          error: errMsg,
+        };
+      }
+
+      finalUploadUrl = String(apiData.storageNodeUrl || uploadUrl);
+      presignedFromServer = String(apiData.presignedUrl || '');
+    } else {
+      const authHeaders = await signS3Request('PUT', uploadUrl, config, fileBuffer, contentType);
+
+      // Direct HTTP Upload to S3 Endpoint with SigV4
+      const response = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: authHeaders,
+        body: fileBuffer,
+      });
+
+      if (onProgress) onProgress(100);
+
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => '');
+        const errMsg = `S3 upload failed (HTTP ${response.status}${errBody ? `: ${errBody.slice(0, 120)}` : ''})`;
+        console.warn(`[S3 Direct Upload] ${errMsg}.`);
+        return {
+          fileId,
+          storageNodeUrl: uploadUrl,
+          provider: providerName,
+          publicOrPresignedUrl: URL.createObjectURL(file),
+          status: 'fallback',
+          nodeId,
+          error: errMsg,
+        };
+      }
     }
 
     const applyLocalQuotaSnapshot = async (
@@ -1572,16 +1793,18 @@ export const uploadFileToS3Node = async (
     // Update DB ledger (+file.size, +1) and local quota cache immediately
     await applyLocalQuotaSnapshot(file.size, 1, allowance.usedBytes);
 
-    let presignedUrl = uploadUrl;
-    try {
-      presignedUrl = await createPresignedGetUrl(fileId, 3600, config);
-    } catch {
-      presignedUrl = uploadUrl;
+    let presignedUrl = presignedFromServer || finalUploadUrl;
+    if (!presignedFromServer) {
+      try {
+        presignedUrl = await createPresignedGetUrl(fileId, 3600, config);
+      } catch {
+        presignedUrl = finalUploadUrl;
+      }
     }
 
     return {
       fileId,
-      storageNodeUrl: uploadUrl,
+      storageNodeUrl: finalUploadUrl,
       provider: providerName,
       publicOrPresignedUrl: presignedUrl,
       status: 'success',
@@ -1677,6 +1900,32 @@ export const createPresignedGetUrl = async (
   const cachedSigned = getCachedPresignedUrl(cacheKey);
   if (cachedSigned) return cachedSigned;
 
+  if (isServerManagedS3Config(config)) {
+    try {
+      const apiRes = await fetch('/api/storage/s3', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          action: 'presign',
+          key: cleanKey,
+          expiresIn: expiresInSeconds,
+        }),
+      });
+      const data = await apiRes.json().catch(() => null);
+      if (apiRes.ok && data?.status === 'success' && data?.url) {
+        setCachedPresignedUrl(cacheKey, String(data.url), expiresInSeconds);
+        return String(data.url);
+      }
+    } catch (err) {
+      console.warn('[S3 Storage] Error requesting server presigned GET URL:', err);
+    }
+    return getS3FileUrl(fileIdOrKey, config);
+  }
+
   try {
     const parsedUrl = new URL(rawTarget);
     const host = parsedUrl.host;
@@ -1759,6 +2008,32 @@ export const readTextFileFromS3 = async (
   }
 
   try {
+    if (isServerManagedS3Config(config)) {
+      const apiRes = await fetch(
+        `/api/storage/s3?action=read_text&key=${encodeURIComponent(cleanKey)}`,
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          signal,
+        }
+      );
+      const latencyMs = Date.now() - start;
+      const data = await apiRes.json().catch(() => null);
+      if (!apiRes.ok || data?.status !== 'success') {
+        return {
+          success: false,
+          error: data?.message || `HTTP ${apiRes.status}: ${apiRes.statusText || 'Gagal membaca file dari S3'}`,
+          latencyMs,
+        };
+      }
+      return {
+        success: true,
+        content: String(data.content ?? ''),
+        latencyMs,
+      };
+    }
+
     const cleanEndpoint = config.endpoint.replace(/\/$/, '');
     const targetUrl = cleanKey.startsWith('http')
       ? cleanKey
@@ -1825,6 +2100,40 @@ export const readBinaryFileFromS3 = async (
   }
 
   try {
+    if (isServerManagedS3Config(config)) {
+      const apiRes = await fetch(
+        `/api/storage/s3?action=read_binary&key=${encodeURIComponent(cleanKey)}`,
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          signal,
+        }
+      );
+      const latencyMs = Date.now() - start;
+      if (!apiRes.ok) {
+        const errData = await apiRes.json().catch(() => null);
+        return {
+          success: false,
+          error: errData?.message || `HTTP ${apiRes.status}: ${apiRes.statusText || 'Failed to read binary file from S3'}`,
+          latencyMs,
+        };
+      }
+      const data = await apiRes.arrayBuffer();
+      if (!data || data.byteLength === 0) {
+        return {
+          success: false,
+          error: 'Empty PDF payload returned from storage node.',
+          latencyMs,
+        };
+      }
+      return {
+        success: true,
+        data,
+        latencyMs,
+      };
+    }
+
     const cleanEndpoint = config.endpoint.replace(/\/$/, '');
     const targetUrl = cleanKey.startsWith('http')
       ? cleanKey
@@ -1918,7 +2227,7 @@ export const resolvePdfSourceForViewer = async (params: {
   const candidateConfigs: S3NodeConfig[] = [];
   const seenKeys = new Set<string>();
   const pushConfig = (cfg: S3NodeConfig | null | undefined) => {
-    if (!cfg || !cfg.endpoint || !cfg.bucket || !cfg.accessKeyId || !cfg.secretAccessKey) return;
+    if (!cfg || !cfg.endpoint || !cfg.bucket || !cfg.accessKeyId || (!cfg.secretAccessKey && !cfg.isServerManaged)) return;
     const dedupeKey = `${cfg.endpoint.replace(/\/$/, '')}|${cfg.bucket}|${cfg.accessKeyId}`;
     if (!seenKeys.has(dedupeKey)) {
       seenKeys.add(dedupeKey);
@@ -1934,7 +2243,9 @@ export const resolvePdfSourceForViewer = async (params: {
     pushConfig(resolveS3ConfigForFile({ nodeId: preferredNodeId, nodeUrl: storageNodeUrl }));
     const parsedNode = extractBucketFromS3Url(storageNodeUrl);
     if (parsedNode.bucket) {
-      const matchedNode = memoryNodesCache.find((n) => n.bucket === parsedNode.bucket && n.secretAccessKey);
+      const matchedNode = memoryNodesCache.find(
+        (n) => n.bucket === parsedNode.bucket && (Boolean(n.secretAccessKey) || Boolean(n.isServerManaged))
+      );
       if (matchedNode) {
         pushConfig({
           endpoint: matchedNode.endpoint,
@@ -1942,6 +2253,7 @@ export const resolvePdfSourceForViewer = async (params: {
           bucket: matchedNode.bucket,
           accessKeyId: matchedNode.accessKeyId,
           secretAccessKey: matchedNode.secretAccessKey,
+          isServerManaged: matchedNode.isServerManaged,
         });
       }
       const primary = getPrimaryS3Config();
@@ -1959,13 +2271,14 @@ export const resolvePdfSourceForViewer = async (params: {
   pushConfig(getActiveS3Config());
   pushConfig(getPrimaryS3Config());
   for (const node of memoryNodesCache) {
-    if (node.secretAccessKey) {
+    if (node.secretAccessKey || node.isServerManaged) {
       pushConfig({
         endpoint: node.endpoint,
         region: node.region || 'auto',
         bucket: node.bucket,
         accessKeyId: node.accessKeyId,
         secretAccessKey: node.secretAccessKey,
+        isServerManaged: node.isServerManaged,
       });
     }
   }
@@ -2219,6 +2532,21 @@ const fetchS3ObjectContentLength = async (
   config: S3NodeConfig
 ): Promise<number | undefined> => {
   try {
+    if (isServerManagedS3Config(config)) {
+      const apiRes = await fetch(
+        `/api/storage/s3?action=head&key=${encodeURIComponent(targetUrl)}`,
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+        }
+      );
+      if (!apiRes.ok) return undefined;
+      const data = await apiRes.json().catch(() => null);
+      const parsed = Number(data?.contentLength);
+      return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : undefined;
+    }
+
     const authHeaders = await signS3Request('HEAD', targetUrl, config, null);
     const res = await fetch(targetUrl, {
       method: 'HEAD',
@@ -2325,25 +2653,58 @@ export const updateTextFileInS3 = async (
     }
 
     const contentType = 'text/plain;charset=utf-8';
-    const authHeaders = await signS3Request('PUT', uploadUrl, config, fileBuffer, contentType);
+    let finalUploadUrl = uploadUrl;
+    let presignedFromServer = '';
 
-    const res = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: authHeaders,
-      body: fileBuffer,
-    });
+    if (isServerManagedS3Config(config)) {
+      const apiRes = await fetch('/api/storage/s3', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          action: 'put_text',
+          key: cleanKey,
+          content: newContent,
+          contentType,
+        }),
+      });
+      const latencyMs = Date.now() - start;
+      const data = await apiRes.json().catch(() => null);
+      if (!apiRes.ok || data?.status !== 'success') {
+        return {
+          success: false,
+          url: uploadUrl,
+          error: data?.message || `HTTP ${apiRes.status}: Gagal memperbarui file di S3`,
+          latencyMs,
+        };
+      }
+      finalUploadUrl = String(data.storageNodeUrl || uploadUrl);
+      presignedFromServer = String(data.presignedUrl || '');
+    } else {
+      const authHeaders = await signS3Request('PUT', uploadUrl, config, fileBuffer, contentType);
 
-    const latencyMs = Date.now() - start;
+      const res = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: authHeaders,
+        body: fileBuffer,
+      });
 
-    if (!res.ok) {
-      return {
-        success: false,
-        url: uploadUrl,
-        error: `HTTP ${res.status}: Gagal memperbarui file di S3`,
-        latencyMs,
-      };
+      const latencyMs = Date.now() - start;
+
+      if (!res.ok) {
+        return {
+          success: false,
+          url: uploadUrl,
+          error: `HTTP ${res.status}: Gagal memperbarui file di S3`,
+          latencyMs,
+        };
+      }
     }
 
+    const latencyMs = Date.now() - start;
     const nodeId = resolved.nodeId || resolveNodeIdForConfig(config);
     const deltaBytes =
       previousBytes !== undefined ? newSizeBytes - previousBytes : 0;
@@ -2351,11 +2712,13 @@ export const updateTextFileInS3 = async (
       await applyNodeUsageDelta(config, nodeId, deltaBytes, 0);
     }
 
-    let presignedUrl = uploadUrl;
-    try {
-      presignedUrl = await createPresignedGetUrl(cleanKey, 3600, config);
-    } catch {
-      presignedUrl = uploadUrl;
+    let presignedUrl = presignedFromServer || finalUploadUrl;
+    if (!presignedFromServer) {
+      try {
+        presignedUrl = await createPresignedGetUrl(cleanKey, 3600, config);
+      } catch {
+        presignedUrl = finalUploadUrl;
+      }
     }
 
     return {
@@ -2426,13 +2789,29 @@ export const deleteFileFromS3Node = async (
       effectiveSize = await fetchS3ObjectContentLength(targetUrl, config);
     }
 
-    const authHeaders = await signS3Request('DELETE', targetUrl, config, null);
+    let deleted = false;
+    if (isServerManagedS3Config(config)) {
+      const apiRes = await fetch('/api/storage/s3', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({ action: 'delete', key: cleanKey }),
+      });
+      const data = await apiRes.json().catch(() => null);
+      deleted = Boolean(apiRes.ok && data?.deleted);
+    } else {
+      const authHeaders = await signS3Request('DELETE', targetUrl, config, null);
 
-    const res = await fetch(targetUrl, {
-      method: 'DELETE',
-      headers: authHeaders,
-    });
-    const deleted = res.ok || res.status === 204;
+      const res = await fetch(targetUrl, {
+        method: 'DELETE',
+        headers: authHeaders,
+      });
+      deleted = res.ok || res.status === 204;
+    }
+
     if (deleted) {
       invalidatePresignedUrlCache(cleanKey);
       const nodeId = resolved.nodeId || resolveNodeIdForConfig(config);

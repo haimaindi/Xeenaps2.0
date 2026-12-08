@@ -3,6 +3,7 @@ import {
   DbArchitectureMode,
   setCachedResearchDbMode,
 } from '../libs/researchDbClient';
+import { getSupabaseConfig } from '../libs/supabaseClient';
 
 /**
  * DATABASE SCHEMA SYNC & DUAL-DB MANAGEMENT SERVICE
@@ -132,8 +133,7 @@ export const clearSavedDbSyncCredentials = (): void => {
 
 const getClientSupabaseUrl = (): string => {
   try {
-    // @ts-ignore
-    return String(import.meta.env?.VITE_SUPABASE_URL || '');
+    return getSupabaseConfig().url || '';
   } catch {
     return '';
   }

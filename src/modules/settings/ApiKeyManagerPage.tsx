@@ -9,6 +9,8 @@ import {
   setActiveStorageNode,
   getActiveStorageNodeId,
   getPrimaryS3Config,
+  ensureStorageNodesHydrated,
+  getRegisteredNodeConfigById,
   signS3Request,
   StorageQuotaInfo,
   RegisteredStorageNode,
@@ -17,6 +19,7 @@ import {
 import {
   buildQuotaInfoFromLedger,
   DEFAULT_STORAGE_THRESHOLDS,
+  fetchStorageNodeLedger,
   formatDecimalBytes,
   getCachedStorageThresholds,
   STORAGE_LOCK_BYTES,
@@ -272,12 +275,41 @@ export const ApiKeyManagerPage: React.FC<ApiKeyManagerPageProps> = ({ initialTab
   const loadQuota = async (force: boolean = false) => {
     setIsLoadingQuota(true);
     try {
-      const data = await getTigrisStorageQuota(getPrimaryS3Config(), force);
-      setQuotaInfo(data);
-      setNodeLimitGbInputs((prev) => ({
-        ...prev,
-        'node-01': formatBytesToGbInput(data.limitBytes),
-      }));
+      await ensureStorageNodesHydrated();
+      const node1Config = getPrimaryS3Config() || getRegisteredNodeConfigById('node-01');
+      let data: StorageQuotaInfo | null = null;
+
+      if (node1Config) {
+        data = await getTigrisStorageQuota(node1Config, force);
+      } else {
+        const ledger = await fetchStorageNodeLedger('node-01');
+        if (ledger) {
+          data = buildQuotaInfoFromLedger({
+            nodeId: 'node-01',
+            label: 'Tigris Node 1 (Primary .ENV)',
+            usedBytes: ledger.usedBytes,
+            limitBytes: ledger.quotaLimitBytes,
+            fileCount: ledger.objectCount,
+            isLocked: ledger.isLocked,
+            lastChecked: ledger.lastCalibratedAt
+              ? Date.parse(ledger.lastCalibratedAt) || Date.now()
+              : Date.now(),
+          });
+        } else {
+          data = await getTigrisStorageQuota(null, false);
+        }
+      }
+
+      if (data) {
+        setQuotaInfo(data);
+        if (data.nodeId === 'node-01') {
+          setNodeQuotas((prev) => ({ ...prev, 'node-01': data! }));
+          setNodeLimitGbInputs((prev) => ({
+            ...prev,
+            'node-01': formatBytesToGbInput(data!.limitBytes),
+          }));
+        }
+      }
     } catch {
       showXeenapsToast('error', 'Failed to load Tigris quota status');
     } finally {
@@ -297,7 +329,7 @@ export const ApiKeyManagerPage: React.FC<ApiKeyManagerPageProps> = ({ initialTab
       const nextLimits: Record<string, string> = {};
       for (const node of nodes) {
         nextLimits[node.nodeId] = formatBytesToGbInput(node.quotaLimitBytes);
-        if (node.usedBytes !== undefined || node.objectCount !== undefined) {
+        if (node.usedBytes !== undefined || node.objectCount !== undefined || node.quotaLimitBytes > 0) {
           ledgerQuotas[node.nodeId] = buildQuotaInfoFromLedger({
             nodeId: node.nodeId,
             label: node.label,
@@ -313,9 +345,9 @@ export const ApiKeyManagerPage: React.FC<ApiKeyManagerPageProps> = ({ initialTab
       }
       setNodeLimitGbInputs((prev) => ({ ...prev, ...nextLimits }));
       if (Object.keys(ledgerQuotas).length > 0) {
-        setNodeQuotas((prev) => ({ ...ledgerQuotas, ...prev }));
+        setNodeQuotas((prev) => ({ ...prev, ...ledgerQuotas }));
         if (ledgerQuotas['node-01']) {
-          setQuotaInfo((prev) => prev || ledgerQuotas['node-01']);
+          setQuotaInfo(ledgerQuotas['node-01']);
         }
       }
     } catch {
@@ -398,6 +430,11 @@ export const ApiKeyManagerPage: React.FC<ApiKeyManagerPageProps> = ({ initialTab
 
     const handleStorageUpdate = () => {
       setActiveNodeId(getActiveStorageNodeId());
+      void loadQuota(false);
+    };
+    const handleRuntimeReady = () => {
+      void loadQuota(false);
+      void loadNodes();
     };
     const handleAuthUpdate = (e: Event) => {
       const detail = (e as CustomEvent<SessionStatus>).detail;
@@ -409,9 +446,13 @@ export const ApiKeyManagerPage: React.FC<ApiKeyManagerPageProps> = ({ initialTab
       }
     };
     window.addEventListener('xeenaps-storage-quota-updated', handleStorageUpdate);
+    window.addEventListener('xeenaps:supabase-ready', handleRuntimeReady);
+    window.addEventListener('xeenaps:public-env-ready', handleRuntimeReady);
     window.addEventListener('xeenaps-auth-updated', handleAuthUpdate);
     return () => {
       window.removeEventListener('xeenaps-storage-quota-updated', handleStorageUpdate);
+      window.removeEventListener('xeenaps:supabase-ready', handleRuntimeReady);
+      window.removeEventListener('xeenaps:public-env-ready', handleRuntimeReady);
       window.removeEventListener('xeenaps-auth-updated', handleAuthUpdate);
     };
   }, []);
@@ -646,6 +687,7 @@ export const ApiKeyManagerPage: React.FC<ApiKeyManagerPageProps> = ({ initialTab
         region: node.region || 'auto',
         accessKeyId: node.accessKeyId,
         secretAccessKey: node.secretAccessKey,
+        isServerManaged: node.isServerManaged,
       };
       const info = await getTigrisStorageQuota(config, true);
       setNodeQuotas((prev) => ({ ...prev, [node.nodeId]: info }));

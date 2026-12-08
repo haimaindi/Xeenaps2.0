@@ -183,6 +183,8 @@ const Header: React.FC<HeaderProps> = () => {
     window.addEventListener('xeenaps-instant-photo', handleInstantPhoto);
     window.addEventListener('xeenaps-notif-refresh', handleRefreshSignal);
     window.addEventListener('xeenaps-storage-quota-updated', handleQuotaSignal);
+    window.addEventListener('xeenaps:supabase-ready', handleQuotaSignal);
+    window.addEventListener('xeenaps:public-env-ready', handleQuotaSignal);
     window.addEventListener('xeenaps-tour-ui-control', handleTourControl);
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
@@ -192,6 +194,8 @@ const Header: React.FC<HeaderProps> = () => {
       window.removeEventListener('xeenaps-instant-photo', handleInstantPhoto);
       window.removeEventListener('xeenaps-notif-refresh', handleRefreshSignal);
       window.removeEventListener('xeenaps-storage-quota-updated', handleQuotaSignal);
+      window.removeEventListener('xeenaps:supabase-ready', handleQuotaSignal);
+      window.removeEventListener('xeenaps:public-env-ready', handleQuotaSignal);
       window.removeEventListener('xeenaps-tour-ui-control', handleTourControl);
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);

@@ -30,6 +30,8 @@ const API_ROUTE_LOADERS: Record<string, HandlerLoader> = {
   '/api/push-dispatch': () => import('../push-dispatch'),
   '/api/client-env': () => import('../client-env'),
   '/api/config/public': () => import('../client-env'),
+  '/api/storage/calibrate': () => import('../storage/calibrate'),
+  '/api/storage/s3': () => import('../storage/s3'),
 };
 
 export function hydrateProcessEnv(env?: Record<string, unknown>): void {
@@ -88,6 +90,11 @@ async function parseRequestBody(request: Request, method: string): Promise<any> 
     return {};
   }
   const contentType = String(request.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('application/octet-stream')) {
+    const ab = await request.arrayBuffer().catch(() => new ArrayBuffer(0));
+    return new Uint8Array(ab);
+  }
+
   const rawText = await request.text().catch(() => '');
   if (!rawText) return {};
 

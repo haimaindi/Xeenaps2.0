@@ -7,7 +7,7 @@ export default defineConfig(({ command }) => {
   const isServe = command === 'serve';
 
   return {
-    envPrefix: ['VITE_', 'TIGRIS_'],
+    envPrefix: ['VITE_'],
     resolve: {
       dedupe: ['react', 'react-dom', 'react-router-dom', 'react-router'],
       alias: {

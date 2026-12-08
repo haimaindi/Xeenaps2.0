@@ -31,29 +31,50 @@ export default {
 
       // If serving an HTML document, inject runtime public environment variables directly into <head>
       if (contentType.toLowerCase().includes('text/html')) {
-        const supabaseUrl = String(
-          env.VITE_SUPABASE_URL ||
-          env.SUPABASE_URL ||
-          (typeof process !== 'undefined' ? (process.env?.VITE_SUPABASE_URL || process.env?.SUPABASE_URL) : '') ||
-          ''
-        ).trim();
+        const readVar = (keys: string[], fallback = ''): string => {
+          for (const k of keys) {
+            const fromEnv = env[k];
+            if (typeof fromEnv === 'string' && fromEnv.trim()) return fromEnv.trim();
+            if (typeof process !== 'undefined' && process.env?.[k]?.trim()) {
+              return String(process.env[k]).trim();
+            }
+          }
+          return fallback;
+        };
 
-        const supabaseAnonKey = String(
-          env.VITE_SUPABASE_ANON_KEY ||
-          env.SUPABASE_ANON_KEY ||
-          (typeof process !== 'undefined' ? (process.env?.VITE_SUPABASE_ANON_KEY || process.env?.SUPABASE_ANON_KEY) : '') ||
-          ''
-        ).trim();
+        const supabaseUrl = readVar(['VITE_SUPABASE_URL', 'SUPABASE_URL']);
+        const supabaseAnonKey = readVar(['VITE_SUPABASE_ANON_KEY', 'SUPABASE_ANON_KEY']);
+        const tigrisEndpoint = readVar(
+          ['TIGRIS_STORAGE_ENDPOINT', 'VITE_TIGRIS_STORAGE_ENDPOINT', 'S3_ENDPOINT', 'VITE_S3_ENDPOINT'],
+          'https://t3.storage.dev'
+        ).replace(/\/+$/, '');
+        const tigrisRegion = readVar(
+          ['TIGRIS_STORAGE_REGION', 'VITE_TIGRIS_STORAGE_REGION', 'S3_REGION'],
+          'auto'
+        );
+        const tigrisBucket = readVar(['TIGRIS_STORAGE_BUCKET', 'VITE_TIGRIS_STORAGE_BUCKET', 'S3_BUCKET', 'VITE_S3_BUCKET']);
+        const hasTigrisAccessKey = Boolean(
+          readVar(['TIGRIS_STORAGE_ACCESS_KEY_ID', 'VITE_TIGRIS_STORAGE_ACCESS_KEY_ID', 'S3_ACCESS_KEY_ID', 'VITE_S3_ACCESS_KEY_ID'])
+        );
+        const hasTigrisSecretKey = Boolean(
+          readVar(['TIGRIS_STORAGE_SECRET_ACCESS_KEY', 'VITE_TIGRIS_STORAGE_SECRET_ACCESS_KEY', 'S3_SECRET_ACCESS_KEY', 'VITE_S3_SECRET_ACCESS_KEY'])
+        );
+        const primaryStorageConfigured = Boolean(
+          tigrisEndpoint && tigrisBucket && hasTigrisAccessKey && hasTigrisSecretKey
+        );
 
-        if (supabaseUrl || supabaseAnonKey) {
+        if (supabaseUrl || supabaseAnonKey || primaryStorageConfigured) {
           const publicConfig = {
-            VITE_SUPABASE_URL: supabaseUrl,
-            SUPABASE_URL: supabaseUrl,
-            VITE_SUPABASE_ANON_KEY: supabaseAnonKey,
-            SUPABASE_ANON_KEY: supabaseAnonKey,
+            ...(supabaseUrl ? { VITE_SUPABASE_URL: supabaseUrl, SUPABASE_URL: supabaseUrl } : {}),
+            ...(supabaseAnonKey ? { VITE_SUPABASE_ANON_KEY: supabaseAnonKey, SUPABASE_ANON_KEY: supabaseAnonKey } : {}),
+            PRIMARY_STORAGE_CONFIGURED: primaryStorageConfigured ? 'true' : 'false',
+            PRIMARY_STORAGE_ENDPOINT: primaryStorageConfigured ? tigrisEndpoint : '',
+            PRIMARY_STORAGE_BUCKET: primaryStorageConfigured ? tigrisBucket : '',
+            PRIMARY_STORAGE_REGION: primaryStorageConfigured ? tigrisRegion : 'auto',
           };
 
-          const scriptTag = `<script>window.__PUBLIC_ENV__=Object.assign(window.__PUBLIC_ENV__||{},${JSON.stringify(publicConfig)});</script>`;
+          const serializedConfig = JSON.stringify(publicConfig).replace(/</g, '\\u003c');
+          const scriptTag = `<script>window.__PUBLIC_ENV__=Object.assign(window.__PUBLIC_ENV__||{},${serializedConfig});</script>`;
 
           if (typeof HTMLRewriter !== 'undefined') {
             return new HTMLRewriter()

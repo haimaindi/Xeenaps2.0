@@ -1,4 +1,4 @@
-import { getSupabase } from '../libs/supabaseClient';
+import { ensureSupabaseClient, getSupabase } from '../libs/supabaseClient';
 import { getCurrentDeviceDate } from '../utils/timeUtils';
 import type { RegisteredStorageNode, StorageQuotaInfo } from './s3StorageService';
 
@@ -272,7 +272,7 @@ const normalizeRpcLedgerResult = (raw: any, fallbackNodeId: string): StorageNode
 export const fetchStorageNodeLedger = async (
   nodeId: string
 ): Promise<StorageNodeLedgerRow | null> => {
-  const client = getSupabase();
+  const client = (await ensureSupabaseClient()) || getSupabase();
   if (!client || !nodeId) return null;
 
   try {
@@ -293,7 +293,7 @@ export const updateStorageNodeQuotaLimit = async (
   nodeId: string,
   limitBytes: number
 ): Promise<StorageNodeLedgerRow | null> => {
-  const client = getSupabase();
+  const client = (await ensureSupabaseClient()) || getSupabase();
   if (!client || !nodeId) return null;
 
   const cleanLimit = Math.max(1_000_000, Math.trunc(Number(limitBytes) || STORAGE_LOCK_BYTES));
@@ -336,8 +336,10 @@ export const updateStorageNodeQuotaLimit = async (
               used_bytes: usedBytes,
               object_count: objectCount,
               is_locked: isLocked,
-              is_active: true,
+              is_active: existing?.isActive ?? true,
               notes: 'Ledger kuota otomatis untuk node environment utama.',
+              created_by: 'admin-01',
+              updated_by: 'admin-01',
               updated_at: nowIso,
               updated_datetime: nowIso,
             },
@@ -385,7 +387,7 @@ export const recordStorageUsageDelta = async (
   deltaBytes: number,
   deltaObjects: number
 ): Promise<StorageNodeLedgerRow | null> => {
-  const client = getSupabase();
+  const client = (await ensureSupabaseClient()) || getSupabase();
   if (!client || !nodeId) return null;
 
   const cleanBytes = Math.trunc(Number(deltaBytes) || 0);
@@ -412,7 +414,7 @@ export const reconcileStorageNodeSnapshot = async (
   usedBytes: number,
   objectCount: number
 ): Promise<StorageNodeLedgerRow | null> => {
-  const client = getSupabase();
+  const client = (await ensureSupabaseClient()) || getSupabase();
   if (!client || !nodeId) return null;
 
   const cleanUsed = Math.max(0, Math.trunc(Number(usedBytes) || 0));
@@ -456,6 +458,8 @@ export const reconcileStorageNodeSnapshot = async (
               last_calibrated_at: nowIso,
               is_active: existing?.isActive ?? true,
               notes: 'Ledger kuota otomatis untuk node environment utama.',
+              created_by: 'admin-01',
+              updated_by: 'admin-01',
               updated_at: nowIso,
               updated_datetime: nowIso,
             },
@@ -495,7 +499,7 @@ export const reconcileStorageNodeSnapshot = async (
 };
 
 export const persistActiveStorageNodeInDb = async (nodeId: string): Promise<boolean> => {
-  const client = getSupabase();
+  const client = (await ensureSupabaseClient()) || getSupabase();
   if (!client || !nodeId) return false;
 
   try {

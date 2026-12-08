@@ -63,8 +63,12 @@ export const CapacityPage: React.FC = () => {
       void loadCapacity();
     };
     window.addEventListener('xeenaps-storage-quota-updated', handleQuotaUpdate);
+    window.addEventListener('xeenaps:supabase-ready', handleQuotaUpdate);
+    window.addEventListener('xeenaps:public-env-ready', handleQuotaUpdate);
     return () => {
       window.removeEventListener('xeenaps-storage-quota-updated', handleQuotaUpdate);
+      window.removeEventListener('xeenaps:supabase-ready', handleQuotaUpdate);
+      window.removeEventListener('xeenaps:public-env-ready', handleQuotaUpdate);
     };
   }, [loadCapacity]);
 

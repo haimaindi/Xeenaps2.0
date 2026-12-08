@@ -484,6 +484,12 @@ app.all('/api/audio/validate', lazyHandler(() => import('./api/audio-validate'))
 app.all('/api/gemini/tts', lazyHandler(() => import('./api/gemini-tts')));
 app.all('/api/tts/piper', lazyHandler(() => import('./api/tts-piper')));
 app.all(['/api/client-env', '/api/config/public'], lazyHandler(() => import('./api/client-env')));
+app.all('/api/storage/calibrate', lazyHandler(() => import('./api/storage/calibrate')));
+app.all(
+  '/api/storage/s3',
+  express.raw({ type: 'application/octet-stream', limit: '100mb' }),
+  lazyHandler(() => import('./api/storage/s3'))
+);
 
 // ==========================================
 // 4. HTTP & WebSocket Server Setup (Gemini Live API)

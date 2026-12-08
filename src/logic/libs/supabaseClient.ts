@@ -14,16 +14,137 @@ declare global {
       SUPABASE_URL?: string;
       VITE_SUPABASE_ANON_KEY?: string;
       SUPABASE_ANON_KEY?: string;
+      PRIMARY_STORAGE_CONFIGURED?: string;
+      PRIMARY_STORAGE_ENDPOINT?: string;
+      PRIMARY_STORAGE_BUCKET?: string;
+      PRIMARY_STORAGE_REGION?: string;
       [key: string]: string | undefined;
     };
   }
 }
 
+export interface PrimaryStoragePublicMeta {
+  configured: boolean;
+  endpoint: string;
+  bucket: string;
+  region: string;
+}
+
 const STORAGE_KEY_URL = 'xeenaps_public_supabase_url';
 const STORAGE_KEY_KEY = 'xeenaps_public_supabase_anon_key';
+const SESSION_KEY_PRIMARY_STORAGE = 'xeenaps_public_primary_storage_v1';
 
 let supabaseInstance: SupabaseClient | null = null;
 let initPromise: Promise<SupabaseClient | null> | null = null;
+let publicEnvPromise: Promise<void> | null = null;
+
+const applyPrimaryStorageToWindow = (meta?: Partial<PrimaryStoragePublicMeta> | null): void => {
+  if (typeof window === 'undefined' || !meta || typeof meta.configured !== 'boolean') return;
+  window.__PUBLIC_ENV__ = window.__PUBLIC_ENV__ || {};
+  window.__PUBLIC_ENV__.PRIMARY_STORAGE_CONFIGURED = meta.configured ? 'true' : 'false';
+  window.__PUBLIC_ENV__.PRIMARY_STORAGE_ENDPOINT = String(meta.endpoint || '').trim();
+  window.__PUBLIC_ENV__.PRIMARY_STORAGE_BUCKET = String(meta.bucket || '').trim();
+  window.__PUBLIC_ENV__.PRIMARY_STORAGE_REGION = String(meta.region || 'auto').trim() || 'auto';
+
+  try {
+    window.sessionStorage?.setItem(
+      SESSION_KEY_PRIMARY_STORAGE,
+      JSON.stringify({
+        configured: Boolean(meta.configured),
+        endpoint: window.__PUBLIC_ENV__.PRIMARY_STORAGE_ENDPOINT,
+        bucket: window.__PUBLIC_ENV__.PRIMARY_STORAGE_BUCKET,
+        region: window.__PUBLIC_ENV__.PRIMARY_STORAGE_REGION,
+      })
+    );
+  } catch {
+    // Ignore sessionStorage write errors
+  }
+};
+
+export const getPrimaryStoragePublicMeta = (): PrimaryStoragePublicMeta | null => {
+  if (typeof window === 'undefined') return null;
+
+  const envObj = window.__PUBLIC_ENV__;
+  if (envObj && envObj.PRIMARY_STORAGE_CONFIGURED !== undefined) {
+    return {
+      configured: envObj.PRIMARY_STORAGE_CONFIGURED === 'true',
+      endpoint: String(envObj.PRIMARY_STORAGE_ENDPOINT || '').trim(),
+      bucket: String(envObj.PRIMARY_STORAGE_BUCKET || '').trim(),
+      region: String(envObj.PRIMARY_STORAGE_REGION || 'auto').trim() || 'auto',
+    };
+  }
+
+  try {
+    const raw = window.sessionStorage?.getItem(SESSION_KEY_PRIMARY_STORAGE);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.configured === 'boolean') {
+        return {
+          configured: Boolean(parsed.configured),
+          endpoint: String(parsed.endpoint || '').trim(),
+          bucket: String(parsed.bucket || '').trim(),
+          region: String(parsed.region || 'auto').trim() || 'auto',
+        };
+      }
+    }
+  } catch {
+    // Ignore sessionStorage read errors
+  }
+
+  return null;
+};
+
+export const ensurePublicRuntimeEnv = async (): Promise<void> => {
+  if (typeof window === 'undefined') return;
+  if (window.__PUBLIC_ENV__?.PRIMARY_STORAGE_CONFIGURED !== undefined) return;
+  if (publicEnvPromise) return publicEnvPromise;
+
+  publicEnvPromise = (async () => {
+    try {
+      const res = await fetch('/api/client-env', {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data) return;
+
+      const fetchedUrl = String(data?.supabaseUrl || '').trim();
+      const fetchedKey = String(data?.supabaseAnonKey || '').trim();
+      if (fetchedUrl && fetchedKey) {
+        window.__PUBLIC_ENV__ = window.__PUBLIC_ENV__ || {};
+        window.__PUBLIC_ENV__.VITE_SUPABASE_URL = fetchedUrl;
+        window.__PUBLIC_ENV__.SUPABASE_URL = fetchedUrl;
+        window.__PUBLIC_ENV__.VITE_SUPABASE_ANON_KEY = fetchedKey;
+        window.__PUBLIC_ENV__.SUPABASE_ANON_KEY = fetchedKey;
+        try {
+          localStorage.setItem(STORAGE_KEY_URL, fetchedUrl);
+          localStorage.setItem(STORAGE_KEY_KEY, fetchedKey);
+        } catch {}
+        if (!supabaseInstance) {
+          try {
+            supabaseInstance = createClient(fetchedUrl, fetchedKey);
+            window.dispatchEvent(
+              new CustomEvent('xeenaps:supabase-ready', {
+                detail: { url: fetchedUrl },
+              })
+            );
+          } catch {}
+        }
+      }
+
+      if (data?.primaryStorage) {
+        applyPrimaryStorageToWindow(data.primaryStorage);
+        window.dispatchEvent(new CustomEvent('xeenaps:public-env-ready'));
+      }
+    } catch {
+      // Ignore network fetch errors for public runtime env
+    } finally {
+      publicEnvPromise = null;
+    }
+  })();
+
+  return publicEnvPromise;
+};
 
 export const getSupabaseConfig = (): { url: string; key: string } => {
   let url = '';
@@ -136,6 +257,10 @@ export const ensureSupabaseClient = async (): Promise<SupabaseClient | null> => 
       });
       if (res.ok) {
         const data = await res.json();
+        if (data?.primaryStorage) {
+          applyPrimaryStorageToWindow(data.primaryStorage);
+          window.dispatchEvent(new CustomEvent('xeenaps:public-env-ready'));
+        }
         const fetchedUrl = String(data?.supabaseUrl || '').trim();
         const fetchedKey = String(data?.supabaseAnonKey || '').trim();
 

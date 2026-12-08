@@ -1,5 +1,12 @@
-import { getSupabase } from './supabaseClient';
-import { getActiveS3Config, S3NodeConfig, signS3Request } from './s3StorageService';
+import { ensureSupabaseClient, getSupabase } from '../libs/supabaseClient';
+import {
+  ensureStorageNodesHydrated,
+  getActiveS3Config,
+  isServerManagedS3Config,
+  S3NodeConfig,
+  signS3Request,
+} from './s3StorageService';
+import { getAuthHeaders } from './AccessService';
 import { getCurrentDeviceISO } from '@logic/utils';
 
 export type ServiceCategory = 'database' | 'storage';
@@ -38,7 +45,7 @@ export const testSupabaseDatabase = async (): Promise<ConnectionTestResult> => {
   const startTime = Date.now();
   const timestamp = getCurrentDeviceISO();
 
-  const client = getSupabase();
+  const client = (await ensureSupabaseClient()) || getSupabase();
   if (!client) {
     return {
       id: 'db-supabase',
@@ -291,6 +298,9 @@ export const testS3StorageNode = async (customConfig?: S3NodeConfig | null): Pro
   const startTime = Date.now();
   const timestamp = getCurrentDeviceISO();
 
+  if (!customConfig) {
+    await ensureStorageNodesHydrated().catch(() => {});
+  }
   const config = customConfig || getActiveS3Config();
 
   if (!config) {
@@ -309,6 +319,64 @@ export const testS3StorageNode = async (customConfig?: S3NodeConfig | null): Pro
         corsEnabled: false,
       },
     };
+  }
+
+  if (isServerManagedS3Config(config)) {
+    try {
+      const apiRes = await fetch('/api/storage/s3', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({ action: 'test' }),
+      });
+      const data = await apiRes.json().catch(() => null);
+      const latency = Number(data?.latencyMs) || Date.now() - startTime;
+      const connected = Boolean(apiRes.ok && data?.connected);
+      return {
+        id: 'storage-s3-primary',
+        name: 'Tigris S3 Object Storage Node',
+        category: 'storage',
+        provider: 'Tigris S3 Direct',
+        status: connected ? 'success' : 'error',
+        responseTimeMs: latency,
+        timestamp,
+        details: {
+          endpoint: `${String(data?.endpoint || config.endpoint).replace(/\/$/, '')}/${data?.bucket || config.bucket}`,
+          bucketsFound: data?.bucket || config.bucket ? [data?.bucket || config.bucket] : [],
+          canRead: Boolean(data?.canRead),
+          canWrite: Boolean(data?.canWrite),
+          canDelete: connected,
+          corsEnabled: Boolean(data?.corsEnabled),
+          message:
+            data?.message ||
+            (connected
+              ? `Koneksi server ke Tigris S3 (${config.bucket}) berhasil.`
+              : 'Koneksi ke S3 Storage gagal.'),
+        },
+      };
+    } catch (err: any) {
+      return {
+        id: 'storage-s3-primary',
+        name: 'Tigris S3 Object Storage Node',
+        category: 'storage',
+        provider: 'Tigris S3 Direct',
+        status: 'error',
+        responseTimeMs: Date.now() - startTime,
+        timestamp,
+        details: {
+          endpoint: `${config.endpoint.replace(/\/$/, '')}/${config.bucket}`,
+          bucketsFound: config.bucket ? [config.bucket] : [],
+          canRead: false,
+          canWrite: false,
+          canDelete: false,
+          corsEnabled: false,
+          message: err?.message || 'Koneksi ke S3 Storage gagal.',
+        },
+      };
+    }
   }
 
   const cleanEndpoint = config.endpoint.replace(/\/$/, '');
@@ -418,7 +486,7 @@ export const testSupabaseStorage = async (): Promise<ConnectionTestResult> => {
   const startTime = Date.now();
   const timestamp = getCurrentDeviceISO();
 
-  const client = getSupabase();
+  const client = (await ensureSupabaseClient()) || getSupabase();
   if (!client) {
     return {
       id: 'storage-supabase',
