@@ -92,18 +92,143 @@ const createInitialSnake = (cols: number, rows: number): GridPoint[] => {
   ];
 };
 
-const spawnFood = (occupied: GridPoint[], cols: number, rows: number): GridPoint => {
-  const occupiedSet = new Set(occupied.map((pt) => `${pt.x},${pt.y}`));
-  const available: GridPoint[] = [];
-  for (let x = 0; x < cols; x++) {
-    for (let y = 0; y < rows; y++) {
-      if (!occupiedSet.has(`${x},${y}`)) {
-        available.push({ x, y });
-      }
+const getTargetBombCount = (score: number, cols: number, rows: number): number => {
+  const maxByArea = Math.min(12, Math.max(2, Math.floor((cols * rows) / 36)));
+  return Math.min(maxByArea, 2 + Math.floor(score / 3));
+};
+
+const getForwardLaneSet = (
+  head: GridPoint,
+  direction: Direction,
+  steps: number = 4
+): Set<string> => {
+  const lane = new Set<string>();
+  for (let s = 1; s <= steps; s++) {
+    if (direction === 'UP') lane.add(`${head.x},${head.y - s}`);
+    else if (direction === 'DOWN') lane.add(`${head.x},${head.y + s}`);
+    else if (direction === 'LEFT') lane.add(`${head.x - s},${head.y}`);
+    else lane.add(`${head.x + s},${head.y}`);
+  }
+  return lane;
+};
+
+const countBlockedNeighbors = (
+  pt: GridPoint,
+  bombSet: Set<string>,
+  cols: number,
+  rows: number
+): number => {
+  const neighbors = [
+    { x: pt.x + 1, y: pt.y },
+    { x: pt.x - 1, y: pt.y },
+    { x: pt.x, y: pt.y + 1 },
+    { x: pt.x, y: pt.y - 1 },
+  ];
+  let blocked = 0;
+  for (const n of neighbors) {
+    if (
+      n.x < 0 ||
+      n.x >= cols ||
+      n.y < 0 ||
+      n.y >= rows ||
+      bombSet.has(`${n.x},${n.y}`)
+    ) {
+      blocked += 1;
     }
   }
-  if (available.length === 0) return { x: 0, y: 0 };
-  return available[Math.floor(Math.random() * available.length)];
+  return blocked;
+};
+
+const spawnFood = (
+  snake: GridPoint[],
+  bombs: GridPoint[],
+  cols: number,
+  rows: number
+): GridPoint => {
+  const snakeSet = new Set(snake.map((pt) => `${pt.x},${pt.y}`));
+  const bombSet = new Set(bombs.map((pt) => `${pt.x},${pt.y}`));
+  const safeOpen: GridPoint[] = [];
+  const passable: GridPoint[] = [];
+  const fallback: GridPoint[] = [];
+
+  for (let x = 0; x < cols; x++) {
+    for (let y = 0; y < rows; y++) {
+      const key = `${x},${y}`;
+      if (snakeSet.has(key) || bombSet.has(key)) continue;
+      const pt = { x, y };
+      const blockedSides = countBlockedNeighbors(pt, bombSet, cols, rows);
+      if (blockedSides <= 1) safeOpen.push(pt);
+      else if (blockedSides <= 2) passable.push(pt);
+      else fallback.push(pt);
+    }
+  }
+
+  const pool =
+    safeOpen.length > 0
+      ? safeOpen
+      : passable.length > 0
+      ? passable
+      : fallback;
+  if (pool.length === 0) return { x: 0, y: 0 };
+  return pool[Math.floor(Math.random() * pool.length)];
+};
+
+const spawnBombs = (
+  targetCount: number,
+  snake: GridPoint[],
+  food: GridPoint,
+  existingBombs: GridPoint[],
+  direction: Direction,
+  cols: number,
+  rows: number
+): GridPoint[] => {
+  const occupied = new Set<string>([
+    ...snake.map((pt) => `${pt.x},${pt.y}`),
+    `${food.x},${food.y}`,
+  ]);
+  const forwardLane =
+    snake.length > 0
+      ? getForwardLaneSet(snake[0], direction, 4)
+      : new Set<string>();
+  const head = snake[0];
+
+  const nextBombs: GridPoint[] = [];
+  const bombSet = new Set<string>();
+
+  for (const b of existingBombs) {
+    if (b.x < 0 || b.x >= cols || b.y < 0 || b.y >= rows) continue;
+    const key = `${b.x},${b.y}`;
+    if (occupied.has(key) || bombSet.has(key)) continue;
+    nextBombs.push(b);
+    bombSet.add(key);
+  }
+
+  if (nextBombs.length >= targetCount) {
+    return nextBombs.slice(0, targetCount);
+  }
+
+  const candidates: GridPoint[] = [];
+  for (let x = 0; x < cols; x++) {
+    for (let y = 0; y < rows; y++) {
+      const key = `${x},${y}`;
+      if (occupied.has(key) || bombSet.has(key) || forwardLane.has(key)) {
+        continue;
+      }
+      if (head) {
+        const manhattan = Math.abs(x - head.x) + Math.abs(y - head.y);
+        if (manhattan <= 3) continue;
+      }
+      candidates.push({ x, y });
+    }
+  }
+
+  while (nextBombs.length < targetCount && candidates.length > 0) {
+    const pickIdx = Math.floor(Math.random() * candidates.length);
+    const chosen = candidates.splice(pickIdx, 1)[0];
+    nextBombs.push(chosen);
+  }
+
+  return nextBombs;
 };
 
 export const SnakeFullscreenCanvas: React.FC<SnakeFullscreenCanvasProps> = ({
@@ -135,6 +260,7 @@ export const SnakeFullscreenCanvas: React.FC<SnakeFullscreenCanvasProps> = ({
     direction: Direction;
     directionQueue: Direction[];
     food: GridPoint;
+    bombs: GridPoint[];
     scoreValue: number;
     gameOver: boolean;
     hasStarted: boolean;
@@ -145,6 +271,7 @@ export const SnakeFullscreenCanvas: React.FC<SnakeFullscreenCanvasProps> = ({
     direction: 'RIGHT',
     directionQueue: [],
     food: { x: 24, y: 9 },
+    bombs: [],
     scoreValue: 0,
     gameOver: false,
     hasStarted: false,
@@ -168,11 +295,22 @@ export const SnakeFullscreenCanvas: React.FC<SnakeFullscreenCanvasProps> = ({
     (startImmediately: boolean) => {
       const m = metricsRef.current;
       const startSnake = createInitialSnake(m.cols, m.rows);
+      const startBombs = spawnBombs(
+        getTargetBombCount(0, m.cols, m.rows),
+        startSnake,
+        { x: -1, y: -1 },
+        [],
+        'RIGHT',
+        m.cols,
+        m.rows
+      );
+      const startFood = spawnFood(startSnake, startBombs, m.cols, m.rows);
       gameRef.current = {
         snake: startSnake,
         direction: 'RIGHT',
         directionQueue: [],
-        food: spawnFood(startSnake, m.cols, m.rows),
+        food: startFood,
+        bombs: startBombs,
         scoreValue: 0,
         gameOver: false,
         hasStarted: startImmediately,
@@ -274,18 +412,45 @@ export const SnakeFullscreenCanvas: React.FC<SnakeFullscreenCanvasProps> = ({
       if (!g.hasStarted) {
         const startSnake = createInitialSnake(nextMetrics.cols, nextMetrics.rows);
         g.snake = startSnake;
-        g.food = spawnFood(startSnake, nextMetrics.cols, nextMetrics.rows);
+        g.bombs = spawnBombs(
+          getTargetBombCount(0, nextMetrics.cols, nextMetrics.rows),
+          startSnake,
+          { x: -1, y: -1 },
+          [],
+          'RIGHT',
+          nextMetrics.cols,
+          nextMetrics.rows
+        );
+        g.food = spawnFood(startSnake, g.bombs, nextMetrics.cols, nextMetrics.rows);
       } else {
-        // Safely clamp snake & food if viewport shrank mid-game
+        // Safely clamp snake, bombs & food if viewport shrank mid-game
         g.snake = g.snake.map((seg) => ({
           x: Math.max(0, Math.min(nextMetrics.cols - 1, seg.x)),
           y: Math.max(0, Math.min(nextMetrics.rows - 1, seg.y)),
         }));
+        const targetBombs = getTargetBombCount(
+          g.scoreValue,
+          nextMetrics.cols,
+          nextMetrics.rows
+        );
+        g.bombs = spawnBombs(
+          targetBombs,
+          g.snake,
+          g.food,
+          g.bombs,
+          g.direction,
+          nextMetrics.cols,
+          nextMetrics.rows
+        );
+        const foodOnBomb = g.bombs.some(
+          (b) => b.x === g.food.x && b.y === g.food.y
+        );
         if (
           g.food.x >= nextMetrics.cols ||
-          g.food.y >= nextMetrics.rows
+          g.food.y >= nextMetrics.rows ||
+          foodOnBomb
         ) {
-          g.food = spawnFood(g.snake, nextMetrics.cols, nextMetrics.rows);
+          g.food = spawnFood(g.snake, g.bombs, nextMetrics.cols, nextMetrics.rows);
         }
       }
     };
@@ -312,7 +477,10 @@ export const SnakeFullscreenCanvas: React.FC<SnakeFullscreenCanvasProps> = ({
       const m = metricsRef.current;
       const g = gameRef.current;
       const paused = isPausedRef.current;
-      const tickIntervalMs = Math.max(68, 114 - Math.floor(g.scoreValue / 3) * 3);
+      const tickIntervalMs = Math.max(
+        44,
+        Math.round(44 + 80 * Math.pow(0.935, g.scoreValue))
+      );
 
       if (!paused && g.hasStarted && !g.gameOver && !g.awaitingResume) {
         g.elapsedSinceStepMs += dtMs;
@@ -342,8 +510,11 @@ export const SnakeFullscreenCanvas: React.FC<SnakeFullscreenCanvasProps> = ({
           const hitSelf = bodyToCheck.some(
             (seg) => seg.x === nextHead.x && seg.y === nextHead.y
           );
+          const hitBomb = g.bombs.some(
+            (b) => b.x === nextHead.x && b.y === nextHead.y
+          );
 
-          if (hitWall || hitSelf) {
+          if (hitWall || hitSelf || hitBomb) {
             g.gameOver = true;
             setIsGameOver(true);
             playGameTone('gameover', mutedRef.current);
@@ -369,7 +540,19 @@ export const SnakeFullscreenCanvas: React.FC<SnakeFullscreenCanvasProps> = ({
               saveStoredBestScore(SNAKE_BEST_SCORE_KEY, g.scoreValue);
               onBestScoreChange?.(g.scoreValue);
             }
-            g.food = spawnFood(nextSnake, m.cols, m.rows);
+            g.food = spawnFood(nextSnake, g.bombs, m.cols, m.rows);
+            const nextBombTarget = getTargetBombCount(g.scoreValue, m.cols, m.rows);
+            if (nextBombTarget > g.bombs.length) {
+              g.bombs = spawnBombs(
+                nextBombTarget,
+                nextSnake,
+                g.food,
+                g.bombs,
+                g.direction,
+                m.cols,
+                m.rows
+              );
+            }
           }
           g.snake = nextSnake;
         }
@@ -431,6 +614,59 @@ export const SnakeFullscreenCanvas: React.FC<SnakeFullscreenCanvasProps> = ({
         );
         ctx.fill();
         ctx.stroke();
+
+        // Bomb traps
+        const pulse = 0.5 + 0.5 * Math.sin(now / 220);
+        for (const bomb of g.bombs) {
+          const bxCenter = m.offsetX + bomb.x * m.cellSize + m.cellSize / 2;
+          const byCenter = m.offsetY + bomb.y * m.cellSize + m.cellSize / 2;
+          const radius = Math.max(4.5, m.cellSize * 0.31);
+
+          // Subtle crimson danger ring
+          ctx.fillStyle = `rgba(225, 29, 72, ${(0.12 + pulse * 0.12).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(bxCenter, byCenter, m.cellSize * 0.44, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Dark bomb body with crimson border
+          ctx.fillStyle = '#1E293B';
+          ctx.strokeStyle = '#E11D48';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(bxCenter, byCenter + 0.8, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Distinct X warning glyph inside bomb
+          const cross = radius * 0.44;
+          ctx.strokeStyle = '#FDA4AF';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(bxCenter - cross, byCenter + 0.8 - cross);
+          ctx.lineTo(bxCenter + cross, byCenter + 0.8 + cross);
+          ctx.moveTo(bxCenter + cross, byCenter + 0.8 - cross);
+          ctx.lineTo(bxCenter - cross, byCenter + 0.8 + cross);
+          ctx.stroke();
+
+          // Fuse & spark
+          ctx.strokeStyle = '#64748B';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(bxCenter + radius * 0.45, byCenter - radius * 0.65);
+          ctx.lineTo(bxCenter + radius * 0.85, byCenter - radius * 1.15);
+          ctx.stroke();
+
+          ctx.fillStyle = pulse > 0.5 ? '#F59E0B' : '#EF4444';
+          ctx.beginPath();
+          ctx.arc(
+            bxCenter + radius * 0.9,
+            byCenter - radius * 1.2,
+            Math.max(1.6, m.cellSize * 0.1),
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
 
         // Snake segments
         for (let i = g.snake.length - 1; i >= 0; i--) {

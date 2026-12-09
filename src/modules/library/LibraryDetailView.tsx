@@ -103,6 +103,7 @@ import { searchImages, synthesizeVisualQuery, ImageCandidate } from '@logic/serv
 import { searchAcademicPapers } from '@logic/services/academicSearchService';
 import { isSameArticleAsLibraryItem, formatReferenceCitationText } from './utils/libraryReferenceMapper';
 import { FormDropdown } from '@ui/components/common/FormComponents';
+import { ResilientImage } from '@ui/components/common/ResilientImage';
 import { UI_TOKENS } from '@ui/styles/tokens';
 import { useSmartDropdownPosition } from '@logic/hooks';
 import {
@@ -373,8 +374,8 @@ const ImageSelectorModal: React.FC<{
                       className="aspect-video bg-slate-100 relative overflow-hidden cursor-pointer flex items-center justify-center"
                       onClick={() => setPreviewImg(c)}
                     >
-                      <img
-                        src={c.thumbnailUrl || c.url}
+                      <ResilientImage
+                        urls={[c.thumbnailUrl, c.url]}
                         alt={c.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         loading="lazy"
@@ -429,7 +430,13 @@ const ImageSelectorModal: React.FC<{
               </button>
             </div>
             <div className="flex-1 flex items-center justify-center overflow-hidden">
-              <img src={previewImg.url} alt={previewImg.title} className="max-h-full max-w-full object-contain rounded-xl" />
+              <ResilientImage
+                urls={[previewImg.url, previewImg.thumbnailUrl]}
+                alt={previewImg.title}
+                className="max-h-full max-w-full object-contain rounded-xl"
+                loading="eager"
+                fallbackVariant="lightbox"
+              />
             </div>
           </div>
         )}

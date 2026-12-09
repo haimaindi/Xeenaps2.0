@@ -4,19 +4,30 @@ import {
   ArrowPathIcon,
   ExclamationTriangleIcon,
 } from '@heroicons/react/24/outline';
-import { CheckCircle2, Gamepad2, Play, Volume2, VolumeX } from 'lucide-react';
+import {
+  Activity,
+  CheckCircle2,
+  Gamepad2,
+  Play,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import {
   FLAPPY_BEST_SCORE_KEY,
   GAME_LOADER_STATUS_MESSAGES,
   GAME_LOADER_TITLES,
   GameLoaderMode,
   LoaderGameType,
+  LoaderPresentationMode,
   playGameTone,
   readPreferredLoaderGame,
+  readPreferredLoaderPresentation,
   readStoredBestScore,
   savePreferredLoaderGame,
+  savePreferredLoaderPresentation,
   SNAKE_BEST_SCORE_KEY,
 } from './gameLoaderConfig';
+import { DnaLoader } from './DnaLoader';
 import { FlappyLogoCanvas } from './FlappyLogoCanvas';
 import { SnakeFullscreenCanvas } from './SnakeFullscreenCanvas';
 
@@ -49,6 +60,10 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
   onCancel,
   onClose,
 }) => {
+  const [presentationMode, setPresentationMode] =
+    useState<LoaderPresentationMode>(() =>
+      readPreferredLoaderPresentation('game')
+    );
   const [activeGame, setActiveGame] = useState<LoaderGameType>(() =>
     readPreferredLoaderGame(initialGame || 'flappy')
   );
@@ -67,6 +82,18 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
   const prevIsOpenRef = useRef(false);
   const prevCompleteRef = useRef(false);
 
+  // Lock body scroll while active blocking loader is visible
+  useEffect(() => {
+    if (!isOpen || isPausedForPrompt || typeof document === 'undefined') {
+      return;
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen, isPausedForPrompt]);
+
   // Sync open/reset lifecycle
   useEffect(() => {
     const justOpened = isOpen && !prevIsOpenRef.current;
@@ -80,7 +107,9 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
     }
 
     if (justOpened) {
+      const nextPresentation = readPreferredLoaderPresentation('game');
       const nextGame = initialGame || readPreferredLoaderGame('flappy');
+      setPresentationMode(nextPresentation);
       setActiveGame(nextGame);
       setScore(0);
       setBestScore(
@@ -89,12 +118,14 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
         )
       );
       setShowCancelWarning(false);
-      setShowCompletePrompt(Boolean(isProcessComplete));
+      setShowCompletePrompt(
+        nextPresentation === 'game' ? Boolean(isProcessComplete) : false
+      );
       prevCompleteRef.current = Boolean(isProcessComplete);
     }
   }, [isOpen, initialGame, isProcessComplete]);
 
-  // Detect process completion transition: immediately pause game & show confirmation
+  // Detect process completion transition
   useEffect(() => {
     if (!isOpen) return;
     const justCompleted = isProcessComplete && !prevCompleteRef.current;
@@ -102,10 +133,14 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
 
     if (justCompleted) {
       setShowCancelWarning(false);
+      if (presentationMode === 'dna') {
+        onClose();
+        return;
+      }
       setShowCompletePrompt(true);
       playGameTone('complete', muted);
     }
-  }, [isOpen, isProcessComplete, muted]);
+  }, [isOpen, isProcessComplete, muted, presentationMode, onClose]);
 
   // Looping status message rotation while process is still running
   useEffect(() => {
@@ -143,7 +178,14 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isOpen, isPausedForPrompt, isProcessComplete, showCompletePrompt, onCancel, onClose]);
+  }, [
+    isOpen,
+    isPausedForPrompt,
+    isProcessComplete,
+    showCompletePrompt,
+    onCancel,
+    onClose,
+  ]);
 
   const handleSwitchGame = (
     nextGame: LoaderGameType,
@@ -162,6 +204,20 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
     );
   };
 
+  const handleSwitchPresentation = (
+    nextMode: LoaderPresentationMode,
+    e?: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    e?.currentTarget.blur();
+    if (nextMode === 'dna' && isProcessComplete) {
+      savePreferredLoaderPresentation('dna');
+      onClose();
+      return;
+    }
+    setPresentationMode(nextMode);
+    savePreferredLoaderPresentation(nextMode);
+  };
+
   if (!isOpen || typeof document === 'undefined') {
     return null;
   }
@@ -175,258 +231,320 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
     : title || GAME_LOADER_TITLES[mode];
 
   const isGamePaused =
-    showCancelWarning || showCompletePrompt || isPausedForPrompt;
+    presentationMode !== 'game' ||
+    showCancelWarning ||
+    showCompletePrompt ||
+    isPausedForPrompt;
 
   return createPortal(
     <div
-      className={`fixed inset-0 w-screen h-dvh xeenaps-modal-overlay bg-white flex flex-col overflow-hidden safe-area-shell ${
-        isPausedForPrompt ? 'opacity-0 pointer-events-none' : ''
+      className={`fixed inset-0 w-screen h-dvh xeenaps-blocking-loader-overlay ${
+        presentationMode === 'dna'
+          ? 'bg-white/95 backdrop-blur-md'
+          : 'bg-white'
+      } flex flex-col overflow-hidden safe-area-shell ${
+        isPausedForPrompt ? 'opacity-0 pointer-events-none' : 'pointer-events-auto'
       }`}
       role="dialog"
       aria-modal={!isPausedForPrompt}
       aria-hidden={isPausedForPrompt}
       aria-label={modalTitle}
     >
-      {/* Compact Responsive Top HUD Bar: Score Left, Game Switcher & Mute Top-Right */}
-      <header className="shrink-0 bg-white border-b border-slate-200 px-3 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-4 z-10">
-        {/* Left: Score & Best Readout */}
-        <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium tabular-nums whitespace-nowrap shrink-0">
-          <span>
-            Score <strong className="text-primary">{score}</strong>
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            Best <strong className="text-slate-700">{bestScore}</strong>
-          </span>
-        </div>
-
-        {/* Right: Segmented Game Switcher + Mute Toggle */}
-        <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 shrink-0">
-          <div
-            className="flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 bg-slate-100 rounded-xl shrink-0"
-            role="tablist"
-            aria-label="Choose mini-game"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeGame === 'flappy'}
-              onClick={(e) => handleSwitchGame('flappy', e)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                activeGame === 'flappy'
-                  ? 'bg-white text-primary shadow-sm'
-                  : 'text-slate-600 hover:text-primary'
-              }`}
-            >
-              Flappy Logo
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeGame === 'snake'}
-              onClick={(e) => handleSwitchGame('snake', e)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                activeGame === 'snake'
-                  ? 'bg-white text-primary shadow-sm'
-                  : 'text-slate-600 hover:text-primary'
-              }`}
-            >
-              Snake
-            </button>
-          </div>
-
-          {/* Mute / Unmute Toggle */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setMuted((prev) => !prev);
-            }}
-            aria-label={muted ? 'Unmute game sound' : 'Mute game sound'}
-            title={muted ? 'Unmute game sound' : 'Mute game sound'}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-primary flex items-center justify-center transition cursor-pointer shrink-0"
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-        </div>
-      </header>
-
-      {/* Main Full-Viewport Game Stage */}
-      <main className="relative flex-1 min-h-0 w-full overflow-hidden">
-        {activeGame === 'flappy' ? (
-          <FlappyLogoCanvas
-            isPaused={isGamePaused}
-            muted={muted}
-            onScoreChange={setScore}
-            onBestScoreChange={setBestScore}
-          />
-        ) : (
-          <SnakeFullscreenCanvas
-            isPaused={isGamePaused}
-            muted={muted}
-            onScoreChange={setScore}
-            onBestScoreChange={setBestScore}
-          />
-        )}
-
-        {/* Process Complete Confirmation Overlay (Game Automatically Paused) */}
-        {showCompletePrompt && (
-          <div
-            className="absolute inset-0 z-20 bg-slate-900/45 backdrop-blur-sm p-4 flex items-center justify-center"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="loader-complete-title"
-          >
-            <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-
-              <div className="space-y-1.5">
-                <h4
-                  id="loader-complete-title"
-                  className="text-base font-bold text-primary"
-                >
-                  {completeTitle}
-                </h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  {completeMessage}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-center gap-3 text-xs text-slate-500 font-medium tabular-nums pt-0.5">
-                <span>
-                  Current Score <strong className="text-primary">{score}</strong>
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  Best <strong className="text-slate-700">{bestScore}</strong>
-                </span>
-              </div>
-
-              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+      {presentationMode === 'dna' ? (
+        <main className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-center p-6 text-center select-none">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-6 sm:p-8 flex flex-col items-center gap-6">
+            <DnaLoader
+              size="lg"
+              orientation="horizontal"
+              rungs={12}
+              label={modalTitle}
+              subLabel={currentLoopMessage}
+            />
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={(e) => handleSwitchPresentation('game', e)}
+                className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-primary hover:bg-slate-50 transition cursor-pointer whitespace-nowrap"
+              >
+                <Gamepad2 className="w-4 h-4" />
+                <span>Play Mini-Game</span>
+              </button>
+              {onCancel && !isProcessComplete && (
                 <button
                   type="button"
-                  onClick={() => setShowCompletePrompt(false)}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-primary hover:bg-slate-50 transition cursor-pointer whitespace-nowrap"
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  <span>Keep Playing</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-dark transition cursor-pointer shadow-sm whitespace-nowrap"
-                >
-                  <Gamepad2 className="w-4 h-4" />
-                  <span>Close & Continue</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Cancel Active Process Warning Overlay (Game Automatically Paused) */}
-        {showCancelWarning && onCancel && (
-          <div
-            className="absolute inset-0 z-30 bg-slate-900/45 backdrop-blur-sm p-4 flex items-center justify-center"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="loader-cancel-warning-title"
-          >
-            <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 mx-auto">
-                <ExclamationTriangleIcon className="w-6 h-6" />
-              </div>
-
-              <div className="space-y-1.5">
-                <h4
-                  id="loader-cancel-warning-title"
-                  className="text-base font-bold text-primary"
-                >
-                  Cancel Active Process?
-                </h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Cancelling now will immediately abort the ongoing process and discard unfinished work.
-                </p>
-              </div>
-
-              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowCancelWarning(false)}
-                  className="min-h-11 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer whitespace-nowrap"
-                >
-                  Continue Waiting
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCancelWarning(false);
-                    onCancel();
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    setShowCancelWarning(true);
                   }}
-                  className="min-h-11 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition cursor-pointer shadow-sm whitespace-nowrap"
+                  className="min-h-11 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition cursor-pointer shadow-sm whitespace-nowrap"
                 >
-                  Yes, Cancel
+                  Cancel
                 </button>
-              </div>
+              )}
             </div>
           </div>
-        )}
-      </main>
+        </main>
+      ) : (
+        <>
+          {/* Compact Responsive Top HUD Bar: Score Left, Switchers & Mute Top-Right */}
+          <header className="shrink-0 bg-white border-b border-slate-200 px-3 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-4 z-10">
+            {/* Left: Score & Best Readout */}
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium tabular-nums whitespace-nowrap shrink-0">
+              <span>
+                Score <strong className="text-primary">{score}</strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Best <strong className="text-slate-700">{bestScore}</strong>
+              </span>
+            </div>
 
-      {/* Bottom Status & Action Bar: Full-Width Process Info Left, Red Cancel / Close Right */}
-      <footer className="shrink-0 bg-white border-t border-slate-200 px-3 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3 z-10">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div
-            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 border ${
-              isProcessComplete
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
-                : 'bg-sky-50 border-sky-100 text-primary'
-            }`}
-          >
-            {isProcessComplete ? (
-              <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
+            {/* Right: Segmented Game Switcher + Standard Loader Toggle + Mute Toggle */}
+            <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 shrink-0">
+              <div
+                className="flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 bg-slate-100 rounded-xl shrink-0"
+                role="tablist"
+                aria-label="Choose mini-game"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeGame === 'flappy'}
+                  onClick={(e) => handleSwitchGame('flappy', e)}
+                  className={`px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    activeGame === 'flappy'
+                      ? 'bg-white text-primary shadow-sm'
+                      : 'text-slate-600 hover:text-primary'
+                  }`}
+                >
+                  Flappy Logo
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeGame === 'snake'}
+                  onClick={(e) => handleSwitchGame('snake', e)}
+                  className={`px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    activeGame === 'snake'
+                      ? 'bg-white text-primary shadow-sm'
+                      : 'text-slate-600 hover:text-primary'
+                  }`}
+                >
+                  Snake
+                </button>
+              </div>
+
+              {/* Switch Back to Standard Horizontal DNA Loader */}
+              <button
+                type="button"
+                onClick={(e) => handleSwitchPresentation('dna', e)}
+                aria-label="Switch to Standard Loader"
+                title="Switch to Standard Loader"
+                className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-primary text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+              >
+                <Activity className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Standard Loader</span>
+                <span className="sm:hidden">Standard</span>
+              </button>
+
+              {/* Mute / Unmute Toggle */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setMuted((prev) => !prev);
+                }}
+                aria-label={muted ? 'Unmute game sound' : 'Mute game sound'}
+                title={muted ? 'Unmute game sound' : 'Mute game sound'}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-primary flex items-center justify-center transition cursor-pointer shrink-0"
+              >
+                {muted ? (
+                  <VolumeX className="w-4 h-4" />
+                ) : (
+                  <Volume2 className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </header>
+
+          {/* Main Full-Viewport Game Stage */}
+          <main className="relative flex-1 min-h-0 w-full overflow-hidden">
+            {activeGame === 'flappy' ? (
+              <FlappyLogoCanvas
+                isPaused={isGamePaused}
+                muted={muted}
+                onScoreChange={setScore}
+                onBestScoreChange={setBestScore}
+              />
             ) : (
-              <ArrowPathIcon className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
+              <SnakeFullscreenCanvas
+                isPaused={isGamePaused}
+                muted={muted}
+                onScoreChange={setScore}
+                onBestScoreChange={setBestScore}
+              />
             )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-xs sm:text-sm font-bold text-primary tracking-tight leading-snug">
-              {modalTitle}
-            </h3>
-            <p className="text-xs text-slate-600 font-medium leading-snug">
-              {currentLoopMessage}
-            </p>
+
+            {/* Process Complete Confirmation Overlay (Game Automatically Paused) */}
+            {showCompletePrompt && (
+              <div
+                className="absolute inset-0 z-20 bg-slate-900/45 backdrop-blur-sm p-4 flex items-center justify-center"
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="loader-complete-title"
+              >
+                <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 text-center space-y-4">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 mx-auto">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4
+                      id="loader-complete-title"
+                      className="text-base font-bold text-primary"
+                    >
+                      {completeTitle}
+                    </h4>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {completeMessage}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-center gap-3 text-xs text-slate-500 font-medium tabular-nums pt-0.5">
+                    <span>
+                      Current Score <strong className="text-primary">{score}</strong>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      Best <strong className="text-slate-700">{bestScore}</strong>
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowCompletePrompt(false)}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-primary hover:bg-slate-50 transition cursor-pointer whitespace-nowrap"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      <span>Keep Playing</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-dark transition cursor-pointer shadow-sm whitespace-nowrap"
+                    >
+                      <Gamepad2 className="w-4 h-4" />
+                      <span>Close & Continue</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* Bottom Status & Action Bar: Full-Width Process Info Left, Red Cancel / Close Right */}
+          <footer className="shrink-0 bg-white border-t border-slate-200 px-3 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3 z-10">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                  isProcessComplete
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                    : 'bg-sky-50 border-sky-100 text-primary'
+                }`}
+              >
+                {isProcessComplete ? (
+                  <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
+                ) : (
+                  <ArrowPathIcon className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-xs sm:text-sm font-bold text-primary tracking-tight leading-snug">
+                  {modalTitle}
+                </h3>
+                <p className="text-xs text-slate-600 font-medium leading-snug">
+                  {currentLoopMessage}
+                </p>
+              </div>
+            </div>
+
+            {isProcessComplete ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onClose();
+                }}
+                className="min-h-10 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-dark transition cursor-pointer shadow-sm whitespace-nowrap shrink-0"
+              >
+                Close
+              </button>
+            ) : (
+              onCancel && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    setShowCancelWarning(true);
+                  }}
+                  className="min-h-10 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0"
+                >
+                  Cancel
+                </button>
+              )
+            )}
+          </footer>
+        </>
+      )}
+
+      {/* Cancel Active Process Warning Overlay (Works in Both Game & Standard Loader Modes) */}
+      {showCancelWarning && onCancel && (
+        <div
+          className="absolute inset-0 z-30 bg-slate-900/45 backdrop-blur-sm p-4 flex items-center justify-center"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="loader-cancel-warning-title"
+        >
+          <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 mx-auto">
+              <ExclamationTriangleIcon className="w-6 h-6" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h4
+                id="loader-cancel-warning-title"
+                className="text-base font-bold text-primary"
+              >
+                Cancel Active Process?
+              </h4>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Cancelling now will immediately abort the ongoing process and discard unfinished work.
+              </p>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowCancelWarning(false)}
+                className="min-h-11 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer whitespace-nowrap"
+              >
+                Continue Waiting
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCancelWarning(false);
+                  onCancel();
+                }}
+                className="min-h-11 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition cursor-pointer shadow-sm whitespace-nowrap"
+              >
+                Yes, Cancel
+              </button>
+            </div>
           </div>
         </div>
-
-        {isProcessComplete ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onClose();
-            }}
-            className="min-h-10 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-dark transition cursor-pointer shadow-sm whitespace-nowrap shrink-0"
-          >
-            Close
-          </button>
-        ) : (
-          onCancel && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                setShowCancelWarning(true);
-              }}
-              className="min-h-10 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0"
-            >
-              Cancel
-            </button>
-          )
-        )}
-      </footer>
+      )}
     </div>,
     document.body
   );

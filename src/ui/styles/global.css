@@ -494,8 +494,63 @@ summary {
   z-index: 1600;
 }
 
+.xeenaps-blocking-loader-overlay {
+  z-index: 9900;
+}
+
 .swal2-container {
   z-index: 9990;
+}
+
+.xeenaps-swal-fit-container {
+  padding: 1.5rem 1rem !important;
+}
+
+.xeenaps-swal-fit-popup {
+  display: flex !important;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: calc(100dvh - 3rem);
+}
+
+.xeenaps-swal-fit-popup .swal2-icon {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+  flex-shrink: 0;
+}
+
+.xeenaps-swal-fit-popup .swal2-title,
+.xeenaps-swal-fit-popup .swal2-actions {
+  flex-shrink: 0;
+}
+
+.xeenaps-swal-fit-html {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+@media (min-width: 640px) {
+  .xeenaps-swal-fit-container {
+    padding: 2.5rem 1.5rem !important;
+  }
+
+  .xeenaps-swal-fit-popup {
+    max-height: calc(100dvh - 5rem);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 33.75rem) {
+  .xeenaps-swal-fit-container {
+    padding: 1.25rem 1.5rem !important;
+  }
+
+  .xeenaps-swal-fit-popup {
+    max-height: calc(100dvh - 2.5rem);
+  }
 }
 
 .xeenaps-startup-overlay {

@@ -1,4 +1,5 @@
 export type LoaderGameType = 'flappy' | 'snake';
+export type LoaderPresentationMode = 'game' | 'dna';
 
 export type GameLoaderMode =
   | 'insights'
@@ -114,6 +115,7 @@ export const GAME_LOADER_TITLES: Record<GameLoaderMode, string> = {
 export const FLAPPY_BEST_SCORE_KEY = 'xeenaps_loader_flappy_best';
 export const SNAKE_BEST_SCORE_KEY = 'xeenaps_loader_snake_best';
 export const PREFERRED_LOADER_GAME_KEY = 'xeenaps_loader_preferred_game';
+export const PREFERRED_LOADER_PRESENTATION_KEY = 'xeenaps_loader_presentation_mode';
 export const XEENAPS_LOGO_ICON_PATH = '/assets/aistudio/image_c47f6f1d.png';
 
 export const readPreferredLoaderGame = (
@@ -130,6 +132,27 @@ export const readPreferredLoaderGame = (
 export const savePreferredLoaderGame = (game: LoaderGameType): void => {
   try {
     localStorage.setItem(PREFERRED_LOADER_GAME_KEY, game);
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
+export const readPreferredLoaderPresentation = (
+  fallback: LoaderPresentationMode = 'game'
+): LoaderPresentationMode => {
+  try {
+    const saved = localStorage.getItem(PREFERRED_LOADER_PRESENTATION_KEY);
+    return saved === 'game' || saved === 'dna' ? saved : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+export const savePreferredLoaderPresentation = (
+  mode: LoaderPresentationMode
+): void => {
+  try {
+    localStorage.setItem(PREFERRED_LOADER_PRESENTATION_KEY, mode);
   } catch {
     // Ignore storage quota errors
   }

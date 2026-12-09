@@ -137,7 +137,7 @@ export const promptAudioSeriesConfirmation = async (options: {
   const html = `
     <div class="text-left space-y-3 text-xs text-slate-600">
       <p class="leading-relaxed">${escapeHtml(options.reason)}</p>
-      <div class="space-y-1.5 max-h-52 overflow-y-auto pr-1">${episodeRows}</div>
+      <div class="space-y-1.5">${episodeRows}</div>
       <p class="text-slate-500 leading-relaxed">
         Each part will be generated sequentially and saved immediately (~${escapeHtml(options.estimatedTotalMinutes)} total) so audio remains crisp and reliable without TTS timeouts.
       </p>
@@ -156,7 +156,10 @@ export const promptAudioSeriesConfirmation = async (options: {
     cancelButtonText: 'Cancel',
     customClass: {
       ...XEENAPS_SWAL_CONFIG.customClass,
-      popup: 'rounded-2xl border border-slate-200 shadow-xl p-6 bg-white max-w-lg w-full',
+      container: 'xeenaps-swal-fit-container',
+      popup: 'rounded-2xl border border-slate-200 shadow-xl p-5 sm:p-6 bg-white max-w-lg w-full xeenaps-swal-fit-popup',
+      htmlContainer: 'text-slate-600 font-normal text-sm leading-relaxed mt-1 xeenaps-swal-fit-html pr-1',
+      actions: 'gap-2 mt-4 shrink-0',
       confirmButton:
         'bg-primary text-white px-5 py-2.5 rounded-xl font-bold text-xs hover:bg-primary-dark transition-colors border-none outline-none cursor-pointer',
       denyButton:

@@ -33,6 +33,7 @@ import { showXeenapsDeleteConfirm } from '@logic/utils/confirmUtils';
 import Swal from 'sweetalert2';
 import { XEENAPS_SWAL_CONFIG } from '@logic/utils/swalUtils';
 import { ConceptImageGeneratorModal } from './ConceptImageGeneratorModal';
+import { ResilientImage } from '@ui/components/common/ResilientImage';
 
 interface LibraryVisualTabProps {
   item: LibraryItem;
@@ -51,7 +52,6 @@ export const LibraryVisualTab: React.FC<LibraryVisualTabProps> = ({
 }) => {
   // Active Lightbox Modal state
   const [activeLightboxImage, setActiveLightboxImage] = useState<GalleryImageItem | null>(null);
-  const [imgLoadError, setImgLoadError] = useState(false);
   const [isDownloadingImage, setIsDownloadingImage] = useState(false);
 
   // Search States
@@ -186,9 +186,8 @@ export const LibraryVisualTab: React.FC<LibraryVisualTabProps> = ({
     currentImageIndex,
   };
 
-  // Reset image error state whenever active image changes & handle body scroll lock, Escape, and Arrow keys
+  // Handle body scroll lock, Escape, and Arrow keys whenever lightbox opens
   useEffect(() => {
-    setImgLoadError(false);
     if (activeLightboxImage) {
       const originalOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -504,18 +503,11 @@ export const LibraryVisualTab: React.FC<LibraryVisualTabProps> = ({
                   setActiveLightboxImage(img);
                 }}
               >
-                <img
-                  src={getDisplayThumbnailUrl(img)}
+                <ResilientImage
+                  urls={[getDisplayThumbnailUrl(img), getDisplayImageUrl(img)]}
                   alt={img.title}
-                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   loading="lazy"
-                  onError={(e) => {
-                    const target = e.currentTarget as HTMLImageElement;
-                    if (img.thumbnailUrl && target.src !== img.thumbnailUrl) {
-                      target.src = img.thumbnailUrl;
-                    }
-                  }}
                 />
               </div>
               <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
@@ -641,18 +633,11 @@ export const LibraryVisualTab: React.FC<LibraryVisualTabProps> = ({
                             });
                           }}
                         >
-                          <img
-                            src={c.thumbnailUrl || c.url}
+                          <ResilientImage
+                            urls={[c.thumbnailUrl, c.url]}
                             alt={c.title}
-                            referrerPolicy="no-referrer"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             loading="lazy"
-                            onError={(e) => {
-                              const target = e.currentTarget as HTMLImageElement;
-                              if (c.thumbnailUrl && target.src !== c.thumbnailUrl) {
-                                target.src = c.thumbnailUrl;
-                              }
-                            }}
                           />
                           {isPinned && (
                             <div className="absolute top-1.5 right-1.5 px-2 py-0.5 bg-secondary text-primary text-xs font-bold rounded-lg shadow-sm inline-flex items-center gap-1">
@@ -740,21 +725,16 @@ export const LibraryVisualTab: React.FC<LibraryVisualTabProps> = ({
                 </button>
               )}
 
-              <img
-                src={
-                  imgLoadError
-                    ? getDisplayThumbnailUrl(activeLightboxImage)
-                    : getDisplayImageUrl(activeLightboxImage)
-                }
+              <ResilientImage
+                urls={[
+                  getDisplayImageUrl(activeLightboxImage),
+                  getDisplayThumbnailUrl(activeLightboxImage),
+                ]}
                 alt={activeLightboxImage.title}
-                referrerPolicy="no-referrer"
                 onClick={(e) => e.stopPropagation()}
                 className="max-h-full max-w-full object-contain cursor-default"
-                onError={() => {
-                  if (!imgLoadError && activeLightboxImage.thumbnailUrl) {
-                    setImgLoadError(true);
-                  }
-                }}
+                loading="eager"
+                fallbackVariant="lightbox"
               />
 
               {hasNextImage && (

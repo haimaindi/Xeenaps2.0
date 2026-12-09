@@ -83,16 +83,37 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const upstreamRes = await fetch(parsedUrl.toString(), {
-      method: 'GET',
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
-        'Referer': `${parsedUrl.origin}/`,
-      },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(15000),
-    });
+    const isWikimediaHost =
+      /(?:^|\.)(?:wikimedia|wikipedia)\.org$/i.test(parsedUrl.hostname);
+
+    const requestHeaders: Record<string, string> = isWikimediaHost
+      ? {
+          'User-Agent':
+            'XeenapsAcademicImageBot/1.0 (mailto:admin@xeenaps.app)',
+          Accept:
+            'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+        }
+      : {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          Accept:
+            'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+          Referer: `${parsedUrl.origin}/`,
+        };
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    let upstreamRes: Response;
+    try {
+      upstreamRes = await fetch(parsedUrl.toString(), {
+        method: 'GET',
+        headers: requestHeaders,
+        redirect: 'follow',
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (!upstreamRes.ok) {
       return res.status(422).json({
@@ -102,17 +123,28 @@ export default async function handler(req: any, res: any) {
     }
 
     const contentType = (upstreamRes.headers.get('content-type') || 'application/octet-stream').toLowerCase();
-    if (contentType.includes('text/html') || contentType.includes('application/json')) {
+    const isNonRenderableUpstream =
+      contentType.includes('text/html') ||
+      contentType.includes('application/json') ||
+      contentType.includes('application/pdf') ||
+      contentType.includes('djvu') ||
+      contentType.includes('image/tiff') ||
+      contentType.startsWith('video/') ||
+      contentType.startsWith('audio/');
+    if (isNonRenderableUpstream) {
       return res.status(422).json({
         status: 'error',
-        message: 'Upstream source did not return an image file.',
+        message: 'Upstream source did not return a browser-renderable image file.',
       });
     }
 
     const arrayBuffer = await upstreamRes.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const binaryPayload =
+      typeof Buffer !== 'undefined'
+        ? Buffer.from(arrayBuffer)
+        : new Uint8Array(arrayBuffer);
 
-    if (buffer.length === 0) {
+    if (binaryPayload.byteLength === 0) {
       return res.status(422).json({
         status: 'error',
         message: 'Image file is empty.',
@@ -131,11 +163,14 @@ export default async function handler(req: any, res: any) {
       'Content-Disposition',
       `${isInline ? 'inline' : 'attachment'}; filename="${finalFilename}"`
     );
-    res.setHeader('Content-Length', String(buffer.length));
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Length', String(binaryPayload.byteLength));
+    res.setHeader(
+      'Cache-Control',
+      isInline ? 'public, max-age=3600' : 'no-store'
+    );
     res.setHeader('X-Image-Filename', finalFilename);
 
-    return res.status(200).send(buffer);
+    return res.status(200).send(binaryPayload);
   } catch (error: any) {
     console.error('[api/download-image] Error:', error?.message || error);
     return res.status(422).json({

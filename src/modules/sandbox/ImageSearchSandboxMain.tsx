@@ -24,6 +24,7 @@ import {
   ImageSearchResult 
 } from '@logic/services/imageSearchService';
 import { showXeenapsToast } from '@logic/utils/toastUtils';
+import { ResilientImage } from '@ui/components/common/ResilientImage';
 
 export const ImageSearchSandboxMain: React.FC = () => {
   // Query states
@@ -307,8 +308,8 @@ export const ImageSearchSandboxMain: React.FC = () => {
                 key={img.id}
                 className="relative rounded-2xl overflow-hidden border border-[#004A74]/20 shadow-sm aspect-video bg-gray-100 group"
               >
-                <img
-                  src={img.thumbnailUrl || img.url}
+                <ResilientImage
+                  urls={[img.thumbnailUrl, img.url]}
                   alt={img.title}
                   className="w-full h-full object-cover"
                 />
@@ -380,8 +381,8 @@ export const ImageSearchSandboxMain: React.FC = () => {
                   className="relative aspect-video bg-gray-100 overflow-hidden cursor-pointer flex items-center justify-center"
                   onClick={() => setActiveImageModal(candidate)}
                 >
-                  <img
-                    src={candidate.thumbnailUrl || candidate.url}
+                  <ResilientImage
+                    urls={[candidate.thumbnailUrl, candidate.url]}
                     alt={candidate.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     loading="lazy"
@@ -522,10 +523,12 @@ export const ImageSearchSandboxMain: React.FC = () => {
 
             {/* High-Res Image View */}
             <div className="flex-1 bg-black/90 p-4 flex items-center justify-center overflow-auto min-h-[300px]">
-              <img
-                src={activeImageModal.url}
+              <ResilientImage
+                urls={[activeImageModal.url, activeImageModal.thumbnailUrl]}
                 alt={activeImageModal.title}
                 className="max-h-[60vh] max-w-full object-contain rounded-xl shadow-lg"
+                loading="eager"
+                fallbackVariant="lightbox"
               />
             </div>
 

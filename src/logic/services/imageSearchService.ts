@@ -115,47 +115,166 @@ export function synthesizeVisualQuery(
   return core.trim();
 }
 
+const ALLOWED_IMAGE_MIME_RE =
+  /^image\/(jpeg|jpg|png|webp|gif|svg\+xml|avif|bmp)$/i;
+const BLOCKED_IMAGE_EXT_RE =
+  /\.(pdf|djvu|tiff?|xcf|stl|ogg|ogv|oga|webm|mp4|mp3|wav|flac|midi?|zip|gz|bz2|txt|html?)($|[?#])/i;
+
+export function isRenderableImageUrl(url?: string, mime?: string): boolean {
+  const cleanUrl = String(url || '').trim();
+  if (!cleanUrl) return false;
+  if (cleanUrl.startsWith('data:image/') || cleanUrl.startsWith('blob:') || cleanUrl.startsWith('/')) {
+    return true;
+  }
+  if (!/^https?:\/\//i.test(cleanUrl)) return false;
+  if (BLOCKED_IMAGE_EXT_RE.test(cleanUrl)) return false;
+  if (mime && mime.trim()) {
+    const baseMime = mime.split(';')[0].trim().toLowerCase();
+    if (!ALLOWED_IMAGE_MIME_RE.test(baseMime)) return false;
+  }
+  return true;
+}
+
+export function buildImageProxyUrl(url: string): string {
+  return `/api/download-image?url=${encodeURIComponent(url)}&inline=1`;
+}
+
 /**
  * Direct browser fallback to Wikimedia Commons Open REST API
  */
-async function fallbackSearchWikimedia(query: string, limit: number = 20): Promise<ImageCandidate[]> {
+async function fallbackSearchWikimedia(
+  query: string,
+  limit: number = 20,
+  signal?: AbortSignal
+): Promise<ImageCandidate[]> {
   try {
-    const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(query)}&gsrlimit=${limit}&prop=imageinfo&iiprop=url|size|extmetadata&format=json&origin=*`;
-    
-    const res = await fetch(endpoint);
+    const fetchLimit = Math.min(50, Math.max(limit * 2, 24));
+    const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(query)}&gsrlimit=${fetchLimit}&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=640&format=json&origin=*`;
+
+    const res = await fetch(endpoint, { signal });
     if (!res.ok) return [];
 
     const data = await res.json();
     const pages = data?.query?.pages || {};
     const items: ImageCandidate[] = [];
 
-    Object.keys(pages).forEach((pageId, idx) => {
+    const pageKeys = Object.keys(pages);
+    for (let idx = 0; idx < pageKeys.length && items.length < limit; idx++) {
+      const pageId = pageKeys[idx];
       const page = pages[pageId];
       const imageInfo = page?.imageinfo?.[0];
-      if (imageInfo && imageInfo.url) {
-        const extMeta = imageInfo.extmetadata || {};
-        const titleClean = (page.title || '').replace(/^File:/i, '').replace(/\.[^/.]+$/, '').replace(/_/g, ' ');
-        const desc = extMeta.ImageDescription?.value ? extMeta.ImageDescription.value.replace(/<[^>]+>/g, '').trim() : titleClean;
+      if (!imageInfo?.url) continue;
+      if (!isRenderableImageUrl(imageInfo.url, imageInfo.mime)) continue;
 
-        items.push({
-          id: `wiki-fb-${pageId}-${idx}`,
-          title: desc || titleClean || query,
-          url: imageInfo.url,
-          thumbnailUrl: imageInfo.thumburl || imageInfo.url,
-          sourceUrl: imageInfo.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,
-          sourceTitle: 'Wikimedia Commons',
-          width: imageInfo.width ? Number(imageInfo.width) : undefined,
-          height: imageInfo.height ? Number(imageInfo.height) : undefined,
-          provider: 'wikimedia'
-        });
-      }
-    });
+      const thumbUrl = imageInfo.thumburl || imageInfo.url;
+      if (!isRenderableImageUrl(thumbUrl)) continue;
+
+      const extMeta = imageInfo.extmetadata || {};
+      const titleClean = (page.title || '')
+        .replace(/^File:/i, '')
+        .replace(/\.[^/.]+$/, '')
+        .replace(/_/g, ' ');
+      const desc = extMeta.ImageDescription?.value
+        ? extMeta.ImageDescription.value.replace(/<[^>]+>/g, '').trim()
+        : titleClean;
+
+      items.push({
+        id: `wiki-fb-${pageId}-${idx}`,
+        title: desc || titleClean || query,
+        url: imageInfo.url,
+        thumbnailUrl: thumbUrl,
+        sourceUrl:
+          imageInfo.descriptionurl ||
+          `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`,
+        sourceTitle: 'Wikimedia Commons',
+        width: imageInfo.width ? Number(imageInfo.width) : undefined,
+        height: imageInfo.height ? Number(imageInfo.height) : undefined,
+        provider: 'wikimedia',
+      });
+    }
 
     return items;
   } catch (err) {
     console.warn('[imageSearchService] Browser Wikimedia fallback error:', err);
     return [];
   }
+}
+
+/**
+ * Direct browser fallback to Openverse Open REST API (CORS-enabled)
+ */
+async function fallbackSearchOpenverse(
+  query: string,
+  limit: number = 12,
+  signal?: AbortSignal
+): Promise<ImageCandidate[]> {
+  try {
+    const pageSize = Math.min(20, Math.max(6, limit));
+    const endpoint = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=${pageSize}`;
+    const res = await fetch(endpoint, {
+      headers: { Accept: 'application/json' },
+      signal,
+    });
+    if (!res.ok) return [];
+
+    const data = await res.json();
+    const rawResults = Array.isArray(data?.results) ? data.results : [];
+    const items: ImageCandidate[] = [];
+
+    for (let idx = 0; idx < rawResults.length && items.length < limit; idx++) {
+      const r = rawResults[idx];
+      const primaryUrl = String(r?.url || '').trim();
+      const thumbUrl = String(r?.thumbnail || r?.url || '').trim();
+      if (!isRenderableImageUrl(primaryUrl) && !isRenderableImageUrl(thumbUrl)) {
+        continue;
+      }
+      items.push({
+        id: `ov-fb-${r.id || idx}-${Date.now()}`,
+        title: String(r.title || '').trim() || query,
+        url: isRenderableImageUrl(primaryUrl) ? primaryUrl : thumbUrl,
+        thumbnailUrl: isRenderableImageUrl(thumbUrl) ? thumbUrl : primaryUrl,
+        sourceUrl: r.foreign_landing_url || r.url || '',
+        sourceTitle: r.source ? `Openverse (${r.source})` : 'Openverse',
+        width: r.width ? Number(r.width) : undefined,
+        height: r.height ? Number(r.height) : undefined,
+        provider: 'openverse',
+      });
+    }
+
+    return items;
+  } catch (err) {
+    console.warn('[imageSearchService] Browser Openverse fallback error:', err);
+    return [];
+  }
+}
+
+async function runBrowserFallbacks(
+  query: string,
+  limit: number,
+  source: 'all' | 'ddg' | 'wikimedia',
+  signal?: AbortSignal
+): Promise<ImageCandidate[]> {
+  if (source === 'wikimedia') {
+    return fallbackSearchWikimedia(query, limit, signal);
+  }
+  const [wikiItems, ovItems] = await Promise.all([
+    fallbackSearchWikimedia(query, Math.ceil(limit * 0.6), signal),
+    fallbackSearchOpenverse(query, Math.ceil(limit * 0.6), signal),
+  ]);
+  const merged: ImageCandidate[] = [];
+  const seen = new Set<string>();
+  const maxLen = Math.max(wikiItems.length, ovItems.length);
+  for (let i = 0; i < maxLen && merged.length < limit; i++) {
+    for (const item of [ovItems[i], wikiItems[i]]) {
+      if (!item) continue;
+      const key = (item.url || item.thumbnailUrl || '').toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+      if (merged.length >= limit) break;
+    }
+  }
+  return merged;
 }
 
 /**
@@ -203,14 +322,17 @@ export async function searchImages(options: {
     const contentType = response.headers.get('content-type') || '';
     if (response.ok && contentType.includes('application/json')) {
       const data = await response.json();
-      const rawCandidates = data?.candidates || [];
-      if (rawCandidates.length > 0) {
+      const rawCandidates: ImageCandidate[] = Array.isArray(data?.candidates) ? data.candidates : [];
+      const validCandidates = rawCandidates.filter(
+        (c) => isRenderableImageUrl(c.thumbnailUrl) || isRenderableImageUrl(c.url)
+      );
+      if (validCandidates.length > 0) {
         return {
           rawQuery,
           effectiveQuery,
           synthesized: isSynthesized,
-          total: data.total || rawCandidates.length,
-          candidates: rawCandidates
+          total: validCandidates.length,
+          candidates: validCandidates
         };
       }
     }
@@ -219,8 +341,8 @@ export async function searchImages(options: {
       return { rawQuery, effectiveQuery, synthesized: isSynthesized, total: 0, candidates: [] };
     }
 
-    // Fallback: Direct Wikimedia browser query if proxy is unready or empty
-    const fallbackResults = await fallbackSearchWikimedia(effectiveQuery, limit);
+    // Fallback: Direct Wikimedia + Openverse browser query if proxy is unready or empty
+    const fallbackResults = await runBrowserFallbacks(effectiveQuery, limit, source, signal);
     return {
       rawQuery,
       effectiveQuery,
@@ -233,7 +355,7 @@ export async function searchImages(options: {
       return { rawQuery, effectiveQuery, synthesized: isSynthesized, total: 0, candidates: [] };
     }
     console.warn('[imageSearchService] Primary API error, attempting direct fallback:', err);
-    const fallbackResults = await fallbackSearchWikimedia(effectiveQuery, limit);
+    const fallbackResults = await runBrowserFallbacks(effectiveQuery, limit, source, signal);
     return {
       rawQuery,
       effectiveQuery,
