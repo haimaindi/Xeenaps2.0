@@ -21,7 +21,6 @@ import {
   LoaderPresentationMode,
   playGameTone,
   readPreferredLoaderGame,
-  readPreferredLoaderPresentation,
   readStoredBestScore,
   savePreferredLoaderGame,
   savePreferredLoaderPresentation,
@@ -36,6 +35,7 @@ export interface FullscreenGameLoaderProps {
   isProcessComplete?: boolean;
   isPausedForPrompt?: boolean;
   initialGame?: LoaderGameType;
+  initialPresentation?: LoaderPresentationMode;
   mode?: GameLoaderMode;
   title?: string;
   statusMessage?: string | null;
@@ -51,6 +51,7 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
   isProcessComplete = false,
   isPausedForPrompt = false,
   initialGame,
+  initialPresentation = 'dna',
   mode = 'insights',
   title,
   statusMessage,
@@ -61,9 +62,7 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
   onClose,
 }) => {
   const [presentationMode, setPresentationMode] =
-    useState<LoaderPresentationMode>(() =>
-      readPreferredLoaderPresentation('game')
-    );
+    useState<LoaderPresentationMode>(initialPresentation);
   const [activeGame, setActiveGame] = useState<LoaderGameType>(() =>
     readPreferredLoaderGame(initialGame || 'flappy')
   );
@@ -107,7 +106,7 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
     }
 
     if (justOpened) {
-      const nextPresentation = readPreferredLoaderPresentation('game');
+      const nextPresentation = initialPresentation || 'dna';
       const nextGame = initialGame || readPreferredLoaderGame('flappy');
       setPresentationMode(nextPresentation);
       setActiveGame(nextGame);
@@ -123,7 +122,7 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
       );
       prevCompleteRef.current = Boolean(isProcessComplete);
     }
-  }, [isOpen, initialGame, isProcessComplete]);
+  }, [isOpen, initialGame, initialPresentation, isProcessComplete]);
 
   // Detect process completion transition
   useEffect(() => {
@@ -251,8 +250,8 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
       aria-label={modalTitle}
     >
       {presentationMode === 'dna' ? (
-        <main className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-center p-6 text-center select-none">
-          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-6 sm:p-8 flex flex-col items-center gap-6">
+        <main className="relative flex-1 min-h-0 w-full overflow-y-auto flex items-center justify-center p-4 sm:p-6 text-center select-none">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-5 sm:p-8 flex flex-col items-center gap-5 my-auto">
             <DnaLoader
               size="lg"
               orientation="horizontal"
@@ -260,6 +259,9 @@ export const FullscreenGameLoader: React.FC<FullscreenGameLoaderProps> = ({
               label={modalTitle}
               subLabel={currentLoopMessage}
             />
+            <p className="text-xs text-slate-500 leading-relaxed max-w-sm">
+              This process may take a little while. Feel free to play a mini-game while you wait, or simply stay on this screen.
+            </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
                 type="button"

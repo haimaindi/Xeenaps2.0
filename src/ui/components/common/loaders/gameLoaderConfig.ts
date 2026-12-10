@@ -138,7 +138,7 @@ export const savePreferredLoaderGame = (game: LoaderGameType): void => {
 };
 
 export const readPreferredLoaderPresentation = (
-  fallback: LoaderPresentationMode = 'game'
+  fallback: LoaderPresentationMode = 'dna'
 ): LoaderPresentationMode => {
   try {
     const saved = localStorage.getItem(PREFERRED_LOADER_PRESENTATION_KEY);

@@ -4,6 +4,7 @@ import {
   FullscreenGameLoader,
   GameLoaderMode,
   LoaderGameType,
+  LoaderPresentationMode,
   useTransparentLogoSrc,
 } from '@ui/components/common/loaders';
 import { StandardButton } from '@ui/components/common/ButtonComponents';
@@ -22,6 +23,7 @@ const DURATION_OPTIONS = [5, 10, 20] as const;
 export const InteractiveGameLoaderShowcase: React.FC = () => {
   const logoSrc = useTransparentLogoSrc();
   const [selectedGame, setSelectedGame] = useState<LoaderGameType>('flappy');
+  const [launchPresentation, setLaunchPresentation] = useState<LoaderPresentationMode>('dna');
   const [selectedMode, setSelectedMode] = useState<GameLoaderMode>('insights');
   const [simulatedSeconds, setSimulatedSeconds] = useState<number>(8);
   const [isOpen, setIsOpen] = useState(false);
@@ -36,8 +38,12 @@ export const InteractiveGameLoaderShowcase: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [isOpen, simulatedSeconds]);
 
-  const launchLoader = (game: LoaderGameType) => {
+  const launchLoader = (
+    game: LoaderGameType,
+    presentation: LoaderPresentationMode = 'game'
+  ) => {
     setSelectedGame(game);
+    setLaunchPresentation(presentation);
     setIsProcessComplete(false);
     setIsOpen(true);
   };
@@ -74,7 +80,7 @@ export const InteractiveGameLoaderShowcase: React.FC = () => {
             variant="primary"
             size="compact"
             icon={<Play className="w-4 h-4" />}
-            onClick={() => launchLoader(selectedGame)}
+            onClick={() => launchLoader(selectedGame, 'dna')}
           >
             Launch Fullscreen
           </StandardButton>
@@ -309,6 +315,7 @@ export const InteractiveGameLoaderShowcase: React.FC = () => {
         isOpen={isOpen}
         isProcessComplete={isProcessComplete}
         initialGame={selectedGame}
+        initialPresentation={launchPresentation}
         mode={selectedMode}
         onCancel={() => {
           setIsOpen(false);
